@@ -1,5 +1,5 @@
 # Stage 1: Build the application
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 
 # Install build dependencies: git and gcc/musl-dev for CGO (required by go-sqlite3)
 RUN apk add --no-cache git gcc musl-dev
