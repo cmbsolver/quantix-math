@@ -241,6 +241,11 @@ mv "$CAPTURE_DIR/merge.conf" "$CAPTURE_DIR/merge-development.conf"
             user_payload = file.read()
         check("ModifyUser:Name=_SYSTEM" not in default_merge_payload, "SYS password still uses the unsupported CPF merge action")
         check("Password=" not in default_merge_payload, "a credential was included in the CPF merge")
+        check(
+            'AdminPriv="%DB_OBJECT_DEFINITION,%BUILD_INDEX"' in default_merge_payload,
+            "the app role does not receive the SQL definition privileges",
+        )
+        check("%NOJOURN" not in default_merge_payload, "provisioning still requests the %NOJOURN privilege")
         check("[Startup]" not in default_merge_payload, "default provisioning unexpectedly changes System Mode")
         check("[Startup]\nSystemMode=DEVELOPMENT" in development_merge_payload, "development provisioning did not set Development System mode")
         check("Kill properties" in user_payload, "SYS password properties were not cleared before app-user provisioning")
