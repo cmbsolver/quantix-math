@@ -12,7 +12,7 @@ RUN go mod download
 COPY . .
 
 # Build the application without a CGO dependency
-RUN CGO_ENABLED=0 GOOS=linux go build -o quantix-math main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -o quantix-math .
 
 # Stage 2: Run the application
 FROM alpine:latest
