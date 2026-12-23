@@ -2,7 +2,9 @@ package loader
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -12,99 +14,151 @@ import (
 	"quantix-math/pkg/utility/runer"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"gorm.io/gorm"
 )
 
 // LoadWords loads all words from a directory into the database.
-func LoadWords() {
-	dbConn, _ := db.InitConnection()
-	if tables.GetRecordCount(dbConn) > 0 {
-		return
+func LoadWords() (returnErr error) {
+	dbConn, err := db.InitConnection()
+	if err != nil {
+		return fmt.Errorf("connect to database for dictionary load: %w", err)
+	}
+	defer func() {
+		if closeErr := db.CloseConnection(dbConn); closeErr != nil && returnErr == nil {
+			returnErr = fmt.Errorf("close database after dictionary load: %w", closeErr)
+		}
+	}()
+
+	existingCount, err := tables.GetRecordCount(dbConn)
+	if err != nil {
+		return fmt.Errorf("check existing dictionary rows: %w", err)
+	}
+	if existingCount > 0 {
+		fmt.Printf("Dictionary already contains %d rows; skipping initial load.\n", existingCount)
+		return nil
 	}
 
-	// Define flags for the directory path and output SQL file
 	dir := "./assets/files/words"
 
 	wordList := make(map[string]bool)
 	dictList := make([]tables.DictionaryWord, 0, 16384)
+	var processingDuration, writeDuration time.Duration
+	var transactionProcessingDuration time.Duration
+	var insertedCount int
 
 	// Scan the directory for text files
-	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+	processingStart := time.Now()
+	err = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if !d.IsDir() && strings.HasSuffix(d.Name(), ".txt") {
-			processFile(path, wordList)
+			if err := processFile(path, wordList); err != nil {
+				return err
+			}
 			fmt.Printf("Loaded %d words from %s\n", len(wordList), path)
 		}
 		return nil
 	})
+	processingDuration += time.Since(processingStart)
 	if err != nil {
-		fmt.Printf("Failed to read directory: %v\n", err)
-		return
+		return fmt.Errorf("read dictionary directory: %w", err)
 	}
 
-	// Read every word from the word list
-	for word := range wordList {
-		word = strings.ToUpper(word)
-		word = filterNumbersOut(word)
-
-		if len(word) <= 0 {
-			continue
-		}
-
-		runeglish := runer.PrepLatinToRune(word)
-		runeText := runer.TransposeLatinToRune(runeglish, false)
-		runeTextNoDoublet := tables.RemoveDoublets(strings.Split(runeText, ""))
-		gemSum := runer.CalculateGemSum(runeText, runer.Runes, false)
-		gemProd := runer.CalculateGemProduct(runeText, runer.Runes, false)
-
-		dictWord := tables.DictionaryWord{
-			DictionaryWordText:          word,
-			RuneglishWordText:           runeglish,
-			RuneWordText:                runeText,
-			RuneWordTextNoDoublet:       runeTextNoDoublet,
-			GemSum:                      gemSum,
-			GemSumPrime:                 sequences.IsPrime(big.NewInt(gemSum)),
-			GemProduct:                  gemProd.String(),
-			GemProductPrime:             sequences.IsPrime(&gemProd),
-			DictionaryWordLength:        len(word),
-			RuneglishWordLength:         len(runeglish),
-			DictRuneNoDoubletLength:     utf8.RuneCountInString(runeTextNoDoublet),
-			RuneWordLength:              utf8.RuneCountInString(runeText),
-			RunePattern:                 tables.GetRunePattern(word),
-			RunePatternNoDoubletPattern: tables.GetRunePattern(runeTextNoDoublet),
-			RuneDistancePattern:         tables.GetRuneDistancePattern(strings.Split(runeText, "")),
-			Language:                    "English",
-		}
-
-		dictList = append(dictList, dictWord)
-		delete(wordList, word) // Remove the word from wordList
-
-		if len(dictList) >= 750 {
-			tables.AddDictionaryWords(dbConn, dictList)
+	transactionStart := time.Now()
+	err = dbConn.Session(&gorm.Session{DisableNestedTransaction: true}).Transaction(func(tx *gorm.DB) error {
+		flushWords := func() error {
+			if len(dictList) == 0 {
+				return nil
+			}
+			if err := tables.AddDictionaryWords(tx, dictList); err != nil {
+				return err
+			}
+			insertedCount += len(dictList)
 			dictList = dictList[:0]
+			return nil
 		}
+
+		// Read every word from the word list
+		for word := range wordList {
+			processingStart = time.Now()
+			word = strings.ToUpper(word)
+			word = filterNumbersOut(word)
+
+			if len(word) <= 0 {
+				elapsed := time.Since(processingStart)
+				processingDuration += elapsed
+				transactionProcessingDuration += elapsed
+				continue
+			}
+
+			runeglish := runer.PrepLatinToRune(word)
+			runeText := runer.TransposeLatinToRune(runeglish, false)
+			runeTextNoDoublet := tables.RemoveDoublets(strings.Split(runeText, ""))
+			gemSum := runer.CalculateGemSum(runeText, runer.Runes, false)
+			gemProd := runer.CalculateGemProduct(runeText, runer.Runes, false)
+
+			dictWord := tables.DictionaryWord{
+				DictionaryWordText:          word,
+				RuneglishWordText:           runeglish,
+				RuneWordText:                runeText,
+				RuneWordTextNoDoublet:       runeTextNoDoublet,
+				GemSum:                      gemSum,
+				GemSumPrime:                 sequences.IsPrime(big.NewInt(gemSum)),
+				GemProduct:                  gemProd.String(),
+				GemProductPrime:             sequences.IsPrime(&gemProd),
+				DictionaryWordLength:        len(word),
+				RuneglishWordLength:         len(runeglish),
+				DictRuneNoDoubletLength:     utf8.RuneCountInString(runeTextNoDoublet),
+				RuneWordLength:              utf8.RuneCountInString(runeText),
+				RunePattern:                 tables.GetRunePattern(word),
+				RunePatternNoDoubletPattern: tables.GetRunePattern(runeTextNoDoublet),
+				RuneDistancePattern:         tables.GetRuneDistancePattern(strings.Split(runeText, "")),
+				Language:                    "English",
+			}
+
+			dictList = append(dictList, dictWord)
+			delete(wordList, word) // Remove the word from wordList
+			elapsed := time.Since(processingStart)
+			processingDuration += elapsed
+			transactionProcessingDuration += elapsed
+
+			if len(dictList) >= 750 {
+				if err := flushWords(); err != nil {
+					return fmt.Errorf("write dictionary batch: %w", err)
+				}
+			}
+		}
+
+		if len(dictList) > 0 {
+			if err := flushWords(); err != nil {
+				return fmt.Errorf("write final dictionary batch: %w", err)
+			}
+		}
+		return nil
+	})
+	writeDuration = time.Since(transactionStart) - transactionProcessingDuration
+	if err != nil {
+		return fmt.Errorf("write dictionary import transaction: %w", err)
 	}
 
-	if len(dictList) > 0 {
-		tables.AddDictionaryWords(dbConn, dictList)
-	}
-
-	_ = db.CloseConnection(dbConn)
+	fmt.Printf("Dictionary import complete: %d rows inserted; processing %s; database writes %s.\n",
+		insertedCount, processingDuration.Round(time.Millisecond), writeDuration.Round(time.Millisecond))
+	return nil
 }
 
 // processFile reads a file and adds all words to the word list
-func processFile(filePath string, wordList map[string]bool) {
+func processFile(filePath string, wordList map[string]bool) (returnErr error) {
 	file, err := os.Open(filePath)
 	if err != nil {
-		fmt.Printf("Failed to open file: %v\n", err)
-		return
+		return fmt.Errorf("open %s: %w", filePath, err)
 	}
 	defer func(file *os.File) {
-		closeError := file.Close()
-		if closeError != nil {
-			fmt.Printf("Failed to close file: %v\n", closeError)
+		if closeError := file.Close(); closeError != nil && returnErr == nil {
+			returnErr = fmt.Errorf("close %s: %w", filePath, closeError)
 		}
 	}(file)
 
@@ -112,19 +166,22 @@ func processFile(filePath string, wordList map[string]bool) {
 	re := regexp.MustCompile(`[^\w]+`)
 	for {
 		line, readError := reader.ReadString('\n')
-		if readError != nil {
-			if readError.Error() != "EOF" {
-				fmt.Printf("Error reading file: %v\n", err)
+		if len(line) > 0 {
+			words := re.Split(line, -1)
+			for _, word := range words {
+				if word != "" {
+					wordList[word] = true
+				}
 			}
+		}
+		if errors.Is(readError, io.EOF) {
 			break
 		}
-		words := re.Split(line, -1)
-		for _, word := range words {
-			if word != "" {
-				wordList[word] = true
-			}
+		if readError != nil {
+			return fmt.Errorf("read %s: %w", filePath, readError)
 		}
 	}
+	return nil
 }
 
 // filterNumbersOut removes all numeric characters from the input string, retaining only alphabetic characters and valid symbols.

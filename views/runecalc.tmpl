@@ -400,6 +400,7 @@
             <option value="from-rune">From Rune Characters</option>
         </select>
         <button id="load-button" class="btn btn-primary">Calculate</button>
+        <button id="export-pdf-button" type="button" class="btn btn-outline-primary">Export PDF</button>
     </div>
 
     <!-- Section Loader (Simulated) -->
@@ -599,6 +600,7 @@
 <div id="snackbar">Copied text</div>
 
 <!-- Logic Script -->
+<script src="/assets/js/runecalc-export.js"></script>
 <script>
     document.addEventListener("DOMContentLoaded", function() {
 
@@ -650,6 +652,30 @@
         // Event Listeners
         document.getElementById('load-button').addEventListener('click', triggerCalculation);
         document.getElementById('prime-filter').addEventListener('change', triggerCalculation);
+        document.getElementById('export-pdf-button').addEventListener('click', async function() {
+            const printWindow = window.RuneCalcPDFExport.openPrintWindow();
+            if (!printWindow) {
+                alert('Your browser blocked the PDF window. Allow pop-ups for this site and try again.');
+                return;
+            }
+
+            const button = this;
+            button.disabled = true;
+            try {
+                await triggerCalculation({ suppressLineErrors: true });
+                const refreshPrimeView = value => {
+                    document.getElementById('prime-filter').value = value;
+                    updateGPView(document.getElementById('runes-result').textContent);
+                };
+                await window.RuneCalcPDFExport.writeReport(printWindow, document.getElementById('runecalc-container'), refreshPrimeView);
+                window.RuneCalcPDFExport.print(printWindow);
+            } catch (err) {
+                printWindow.close();
+                alert('Could not prepare the PDF: ' + err.message);
+            } finally {
+                button.disabled = false;
+            }
+        });
 
         // File Loader (Using Fetch instead of Ajax)
         document.getElementById('sload-button').addEventListener('click', function() {
@@ -710,7 +736,7 @@
             textarea.selectionStart = textarea.selectionEnd = start + text.length;
         }
 
-        function triggerCalculation() {
+        function triggerCalculation(options = {}) {
             let runeText = '';
             let runeglishText = '';
             const input = document.getElementById('input-area').value;
@@ -779,7 +805,11 @@
             updateFirstLastFields(runeText);
             updateIocTexts(isReversable);
             updateFrequencyView(runeText);
-            calculateLines();
+            const lineCalculation = calculateLines();
+            if (!options.suppressLineErrors) {
+                lineCalculation.catch(err => alert('Error: ' + err.message));
+            }
+            return lineCalculation;
         }
 
         function clearAll() {
@@ -1459,11 +1489,17 @@
             container.appendChild(area);
         }
 
+        let lineCalculationVersion = 0;
         function calculateLines() {
             const runes = document.getElementById('runes-result').textContent;
-            if (!runes) return;
+            const requestVersion = ++lineCalculationVersion;
+            const tableBody = document.getElementById('line-calc-table-body');
+            if (!runes) {
+                tableBody.innerHTML = '';
+                return Promise.resolve();
+            }
 
-            fetch('/api/runer/calculate-lines', {
+            return fetch('/api/runer/calculate-lines', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -1475,7 +1511,7 @@
                 return response.json();
             })
             .then(data => {
-                const tableBody = document.getElementById('line-calc-table-body');
+                if (requestVersion !== lineCalculationVersion) return;
                 tableBody.innerHTML = '';
                 if (data.lines && data.lines.length > 0) {
                     data.lines.forEach(line => {
@@ -1489,9 +1525,6 @@
                 } else {
                     tableBody.innerHTML = '<tr><td colspan="2">No lines found or calculated.</td></tr>';
                 }
-            })
-            .catch(err => {
-                alert('Error: ' + err.message);
             });
         }
 

@@ -16,7 +16,7 @@ package main
 // @BasePath /
 
 import (
-	"fmt"
+	"log"
 	_ "quantix-math/docs"
 	"quantix-math/pkg/db"
 	"quantix-math/pkg/utility/loader"
@@ -29,12 +29,16 @@ import (
 
 func main() {
 	// init database
-	_, err := db.InitDatabase()
+	dbConn, err := db.InitDatabase()
 	if err != nil {
-		fmt.Printf("Database initialization failed: %v\n", err)
-		return
+		log.Fatalf("Database initialization failed: %v", err)
 	}
-	loader.LoadWords()
+	if err := db.CloseConnection(dbConn); err != nil {
+		log.Fatalf("Database connection close failed: %v", err)
+	}
+	if err := loader.LoadWords(); err != nil {
+		log.Fatalf("Dictionary loading failed: %v", err)
+	}
 
 	// Initialize standard Go html template engine
 	engine := html.New("./views", ".tmpl")
@@ -46,14 +50,13 @@ func main() {
 	})
 
 	// Setup Routes
-	app.Static("/assets", "./assets")
+	registerAssets(app)
 	app.Get("/swagger/*", swagger.HandlerDefault) // default
 	routes.RegisterAPIRoutes(app)
 	routes.SetupUIRoutes(app)
 
 	listenErr := app.Listen(":3301")
 	if listenErr != nil {
-		fmt.Printf("Server failed to start: %v\n", listenErr)
-		return
+		log.Fatalf("Server failed to start: %v", listenErr)
 	}
 }

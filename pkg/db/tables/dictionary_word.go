@@ -35,9 +35,70 @@ func (DictionaryWord) TableName() string {
 	return "dictionary_words"
 }
 
-func AddDictionaryWords(db *gorm.DB, dictionaryWords []DictionaryWord) {
-	db.Create(&dictionaryWords)
-	return
+const dictionaryWordInsertChunkSize = 32
+
+func AddDictionaryWords(db *gorm.DB, dictionaryWords []DictionaryWord) error {
+	if len(dictionaryWords) == 0 {
+		return nil
+	}
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		for start := 0; start < len(dictionaryWords); start += dictionaryWordInsertChunkSize {
+			end := min(start+dictionaryWordInsertChunkSize, len(dictionaryWords))
+			chunk := dictionaryWords[start:end]
+			query, args := buildDictionaryWordsInsert(chunk)
+			if err := tx.Exec(query, args...).Error; err != nil {
+				return fmt.Errorf("insert dictionary words %d-%d: %w", start+1, end, err)
+			}
+		}
+		return nil
+	})
+}
+
+func buildDictionaryWordsInsert(dictionaryWords []DictionaryWord) (string, []any) {
+	if len(dictionaryWords) == 0 {
+		return "", nil
+	}
+
+	const columns = "dict_word, dict_runeglish, dict_rune, dict_rune_no_doublet, " +
+		"gem_sum, gem_sum_prime, gem_product, gem_product_prime, " +
+		"dict_word_length, dict_runeglish_length, dict_rune_length, dict_rune_no_doublet_length, " +
+		"rune_pattern, rune_pattern_no_doublet, rune_distance_pattern, \"language\""
+	const rowPlaceholders = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
+
+	var query strings.Builder
+	query.Grow(len("INSERT INTO dictionary_words (") + len(columns) + len(") ") + len(dictionaryWords)*(len("SELECT ")+len(rowPlaceholders)+len(" UNION ALL ")))
+	query.WriteString("INSERT INTO dictionary_words (")
+	query.WriteString(columns)
+	query.WriteString(") ")
+
+	args := make([]any, 0, len(dictionaryWords)*16)
+	for i, word := range dictionaryWords {
+		if i > 0 {
+			query.WriteString(" UNION ALL ")
+		}
+		query.WriteString("SELECT ")
+		query.WriteString(rowPlaceholders)
+		args = append(args,
+			word.DictionaryWordText,
+			word.RuneglishWordText,
+			word.RuneWordText,
+			word.RuneWordTextNoDoublet,
+			word.GemSum,
+			word.GemSumPrime,
+			word.GemProduct,
+			word.GemProductPrime,
+			word.DictionaryWordLength,
+			word.RuneglishWordLength,
+			word.RuneWordLength,
+			word.DictRuneNoDoubletLength,
+			word.RunePattern,
+			word.RunePatternNoDoubletPattern,
+			word.RuneDistancePattern,
+			word.Language,
+		)
+	}
+	return query.String(), args
 }
 
 func GetDictionaryWordsByFilters(db *gorm.DB, filters map[string]int) []DictionaryWord {
@@ -168,10 +229,10 @@ func getRuneIndex(rune string, alphabet []string) int {
 	return -1
 }
 
-func GetRecordCount(db *gorm.DB) int64 {
+func GetRecordCount(db *gorm.DB) (int64, error) {
 	var count int64
-	db.Model(&DictionaryWord{}).Count(&count)
-	return count
+	err := db.Model(&DictionaryWord{}).Count(&count).Error
+	return count, err
 }
 
 // GetAnagrams finds all words in the dictionary that are anagrams of the input word.

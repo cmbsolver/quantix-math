@@ -26,6 +26,8 @@ go.work.sum
 
 # env file
 .env
+/.env.debug
+/dev.settings.env
 
 # Editor/IDE
 # .idea/
@@ -41,5 +43,8 @@ go.work.sum
 /benchmarks.txt
 /test_output.txt
 /scripts/**
+!/scripts/iris/
+!/scripts/iris/*.sh
+!/scripts/iris/credentials_test.py
 /temp/**
 /implement_oeis_single.sh

@@ -5,22 +5,19 @@ import (
 	"quantix-math/pkg/config"
 	"quantix-math/pkg/db/tables"
 
-	"gorm.io/driver/sqlite"
+	iris "github.com/caretdev/gorm-iris"
 	"gorm.io/gorm"
 )
 
 func InitDatabase() (*gorm.DB, error) {
 	conn, err := InitConnection()
 	if err != nil {
-		println(err.Error())
 		return nil, err
 	}
 
-	// Migrate the schemas
-	dbCreateError := conn.AutoMigrate(&tables.DictionaryWord{})
-	if dbCreateError != nil {
-		println(dbCreateError.Error())
-		fmt.Printf("Error creating table: %v\n", dbCreateError)
+	if err := conn.AutoMigrate(&tables.DictionaryWord{}); err != nil {
+		_ = CloseConnection(conn)
+		return nil, fmt.Errorf("migrate IRIS schema: %w", err)
 	}
 
 	return conn, nil
@@ -29,17 +26,17 @@ func InitDatabase() (*gorm.DB, error) {
 func InitConnection() (*gorm.DB, error) {
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		return nil, fmt.Errorf("error loading config: %v", err)
+		return nil, fmt.Errorf("error loading config: %w", err)
 	}
 
-	dbPath := cfg.DBPath
-	if dbPath == "" {
-		dbPath = "quantix.db"
-	}
-
-	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
+	dsn, err := cfg.IRISDSN()
 	if err != nil {
 		return nil, err
+	}
+
+	db, err := gorm.Open(iris.Open(dsn), &gorm.Config{})
+	if err != nil {
+		return nil, fmt.Errorf("open IRIS connection: %w", err)
 	}
 
 	return db, nil
