@@ -13,16 +13,17 @@ type IsItPrimeRequest struct {
 }
 
 type IsItPrimeResponse struct {
-	Number          string `json:"number"`
-	IsPrime         bool   `json:"isPrime"`
-	IsEmirp         bool   `json:"isEmirp"`
-	IsCircularPrime bool   `json:"isCircularPrime"`
-	IsSemiprime     bool   `json:"isSemiprime"`
+	Number          string   `json:"number"`
+	IsPrime         bool     `json:"isPrime"`
+	IsEmirp         bool     `json:"isEmirp"`
+	IsCircularPrime bool     `json:"isCircularPrime"`
+	IsSemiprime     bool     `json:"isSemiprime"`
+	PrimeTypes      []string `json:"primeTypes"`
 }
 
 // GetIsItPrimeHandler handles the prime check request
-// @Summary Check if a number is prime, emirp, circular prime, or semiprime
-// @Description Returns the prime status of a given number
+// @Summary Check a number's prime classifications
+// @Description Returns matching supported prime types and whether the number is semiprime
 // @Tags Math
 // @Accept  json
 // @Produce  json
@@ -51,6 +52,7 @@ func GetIsItPrimeHandler(c *fiber.Ctx) error {
 	isEmirp := sequences.IsEmirp(number)
 	isCircularPrime := sequences.IsCircularPrime(number)
 	isSemiPrime := sequences.IsSemiPrime(number)
+	primeTypes := sequences.PrimeTypes(number)
 
 	response := &IsItPrimeResponse{
 		Number:          req.Number,
@@ -58,6 +60,7 @@ func GetIsItPrimeHandler(c *fiber.Ctx) error {
 		IsEmirp:         isEmirp,
 		IsCircularPrime: isCircularPrime,
 		IsSemiprime:     isSemiPrime,
+		PrimeTypes:      primeTypes,
 	}
 
 	return c.JSON(response)

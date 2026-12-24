@@ -47,7 +47,7 @@ func AddDictionaryWords(db *gorm.DB, dictionaryWords []DictionaryWord) error {
 			end := min(start+dictionaryWordInsertChunkSize, len(dictionaryWords))
 			chunk := dictionaryWords[start:end]
 			query, args := buildDictionaryWordsInsert(chunk)
-			if err := tx.Exec(query, args...).Error; err != nil {
+			if _, err := tx.Statement.ConnPool.ExecContext(tx.Statement.Context, query, args...); err != nil {
 				return fmt.Errorf("insert dictionary words %d-%d: %w", start+1, end, err)
 			}
 		}
@@ -104,7 +104,7 @@ func buildDictionaryWordsInsert(dictionaryWords []DictionaryWord) (string, []any
 func GetDictionaryWordsByFilters(db *gorm.DB, filters map[string]int) []DictionaryWord {
 	var dictionaryWords []DictionaryWord
 
-	query := db.Order("dict_word ASC")
+	query := db.Model(&DictionaryWord{}).Order("dict_word ASC")
 	for field, value := range filters {
 		query = query.Where(fmt.Sprintf("%s = ?", field), value)
 	}
@@ -257,7 +257,7 @@ func GetAnagrams(db *gorm.DB, word string, searchType string) []DictionaryWord {
 
 	length := len([]rune(word))
 	// Only fetch words of the same length to narrow down candidates.
-	db.Where(fmt.Sprintf("%s = ?", lengthColumn), length).Find(&words)
+	db.Model(&DictionaryWord{}).Where(fmt.Sprintf("%s = ?", lengthColumn), length).Find(&words)
 
 	targetSorted := sortString(word)
 	var anagrams []DictionaryWord

@@ -125,6 +125,10 @@ definitions:
         type: boolean
       number:
         type: string
+      primeTypes:
+        items:
+          type: string
+        type: array
     type: object
   api.JFIFMetadata:
     properties:
@@ -620,7 +624,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Returns the prime status of a given number
+      description: Returns matching supported prime types and whether the number is semiprime
       parameters:
       - description: Prime Check Request
         in: body
@@ -639,7 +643,7 @@ paths:
           description: Invalid request body or number
           schema:
             type: string
-      summary: Check if a number is prime, emirp, circular prime, or semiprime
+      summary: Check a number's prime classifications
       tags:
       - Math
   /api/runer/calculate-lines:

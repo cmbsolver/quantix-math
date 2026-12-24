@@ -1,5 +1,8 @@
 # Stage 1: Build the application
-FROM golang:1.27.5-alpine AS builder
+FROM golang:1.27.5-bookworm AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory inside the container
 WORKDIR /app
@@ -11,28 +14,28 @@ RUN go mod download
 # Copy the rest of the source code
 COPY . .
 
-# Build the application without a CGO dependency
-RUN CGO_ENABLED=0 GOOS=linux go build -o quantix-math .
+# DuckDB's native driver requires CGO.
+RUN CGO_ENABLED=1 GOOS=linux go build -o quantix-math .
 
 # Stage 2: Run the application
-FROM alpine:latest
+FROM debian:bookworm-slim
 
-# Install ca-certificates and timezone data
-RUN apk add --no-cache ca-certificates tzdata
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libstdc++6 tzdata \
+    && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /root/
+WORKDIR /app
 
 # Copy the binary from the builder stage
 COPY --from=builder /app/quantix-math .
 
 # Copy runtime assets required by the application
-# Based on your main.go, these are necessary:
 COPY --from=builder /app/views ./views
 COPY --from=builder /app/assets ./assets
 COPY --from=builder /app/settings ./settings
 
 # Expose the port the app listens on (from app.Listen(":3301"))
 EXPOSE 3301
+ENV QUANTIX_DB_PATH=/data/quantix.duckdb
 
 # Run the binary
 CMD ["./quantix-math"]

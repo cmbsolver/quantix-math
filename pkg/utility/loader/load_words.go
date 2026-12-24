@@ -20,6 +20,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const dictionaryImportBatchSize = 750
+
 // LoadWords loads all words from a directory into the database.
 func LoadWords() (returnErr error) {
 	dbConn, err := db.InitConnection()
@@ -46,7 +48,6 @@ func LoadWords() (returnErr error) {
 	wordList := make(map[string]bool)
 	dictList := make([]tables.DictionaryWord, 0, 16384)
 	var processingDuration, writeDuration time.Duration
-	var transactionProcessingDuration time.Duration
 	var insertedCount int
 
 	// Scan the directory for text files
@@ -68,86 +69,87 @@ func LoadWords() (returnErr error) {
 		return fmt.Errorf("read dictionary directory: %w", err)
 	}
 
-	transactionStart := time.Now()
-	err = dbConn.Session(&gorm.Session{DisableNestedTransaction: true}).Transaction(func(tx *gorm.DB) error {
-		flushWords := func() error {
-			if len(dictList) == 0 {
-				return nil
-			}
-			if err := tables.AddDictionaryWords(tx, dictList); err != nil {
-				return err
-			}
-			insertedCount += len(dictList)
-			dictList = dictList[:0]
+	flushWords := func() error {
+		if len(dictList) == 0 {
 			return nil
 		}
-
-		// Read every word from the word list
-		for word := range wordList {
-			processingStart = time.Now()
-			word = strings.ToUpper(word)
-			word = filterNumbersOut(word)
-
-			if len(word) <= 0 {
-				elapsed := time.Since(processingStart)
-				processingDuration += elapsed
-				transactionProcessingDuration += elapsed
-				continue
-			}
-
-			runeglish := runer.PrepLatinToRune(word)
-			runeText := runer.TransposeLatinToRune(runeglish, false)
-			runeTextNoDoublet := tables.RemoveDoublets(strings.Split(runeText, ""))
-			gemSum := runer.CalculateGemSum(runeText, runer.Runes, false)
-			gemProd := runer.CalculateGemProduct(runeText, runer.Runes, false)
-
-			dictWord := tables.DictionaryWord{
-				DictionaryWordText:          word,
-				RuneglishWordText:           runeglish,
-				RuneWordText:                runeText,
-				RuneWordTextNoDoublet:       runeTextNoDoublet,
-				GemSum:                      gemSum,
-				GemSumPrime:                 sequences.IsPrime(big.NewInt(gemSum)),
-				GemProduct:                  gemProd.String(),
-				GemProductPrime:             sequences.IsPrime(&gemProd),
-				DictionaryWordLength:        len(word),
-				RuneglishWordLength:         len(runeglish),
-				DictRuneNoDoubletLength:     utf8.RuneCountInString(runeTextNoDoublet),
-				RuneWordLength:              utf8.RuneCountInString(runeText),
-				RunePattern:                 tables.GetRunePattern(word),
-				RunePatternNoDoubletPattern: tables.GetRunePattern(runeTextNoDoublet),
-				RuneDistancePattern:         tables.GetRuneDistancePattern(strings.Split(runeText, "")),
-				Language:                    "English",
-			}
-
-			dictList = append(dictList, dictWord)
-			delete(wordList, word) // Remove the word from wordList
-			elapsed := time.Since(processingStart)
-			processingDuration += elapsed
-			transactionProcessingDuration += elapsed
-
-			if len(dictList) >= 750 {
-				if err := flushWords(); err != nil {
-					return fmt.Errorf("write dictionary batch: %w", err)
-				}
-			}
+		writeStart := time.Now()
+		committedCount, err := flushDictionaryWords(dbConn, dictList)
+		writeDuration += time.Since(writeStart)
+		if err != nil {
+			return fmt.Errorf("dictionary import failed; previous batches may already be committed, so clear dictionary_words before retrying: %w", err)
 		}
-
-		if len(dictList) > 0 {
-			if err := flushWords(); err != nil {
-				return fmt.Errorf("write final dictionary batch: %w", err)
-			}
-		}
+		insertedCount += committedCount
+		dictList = dictList[:0]
 		return nil
-	})
-	writeDuration = time.Since(transactionStart) - transactionProcessingDuration
-	if err != nil {
-		return fmt.Errorf("write dictionary import transaction: %w", err)
+	}
+
+	// Process every word, committing each full batch independently.
+	for word := range wordList {
+		processingStart = time.Now()
+		word = strings.ToUpper(word)
+		word = filterNumbersOut(word)
+
+		if len(word) <= 0 {
+			processingDuration += time.Since(processingStart)
+			continue
+		}
+
+		runeglish := runer.PrepLatinToRune(word)
+		runeText := runer.TransposeLatinToRune(runeglish, false)
+		runeTextNoDoublet := tables.RemoveDoublets(strings.Split(runeText, ""))
+		gemSum := runer.CalculateGemSum(runeText, runer.Runes, false)
+		gemProd := runer.CalculateGemProduct(runeText, runer.Runes, false)
+
+		dictWord := tables.DictionaryWord{
+			DictionaryWordText:          word,
+			RuneglishWordText:           runeglish,
+			RuneWordText:                runeText,
+			RuneWordTextNoDoublet:       runeTextNoDoublet,
+			GemSum:                      gemSum,
+			GemSumPrime:                 sequences.IsPrime(big.NewInt(gemSum)),
+			GemProduct:                  gemProd.String(),
+			GemProductPrime:             sequences.IsPrime(&gemProd),
+			DictionaryWordLength:        len(word),
+			RuneglishWordLength:         len(runeglish),
+			DictRuneNoDoubletLength:     utf8.RuneCountInString(runeTextNoDoublet),
+			RuneWordLength:              utf8.RuneCountInString(runeText),
+			RunePattern:                 tables.GetRunePattern(word),
+			RunePatternNoDoubletPattern: tables.GetRunePattern(runeTextNoDoublet),
+			RuneDistancePattern:         tables.GetRuneDistancePattern(strings.Split(runeText, "")),
+			Language:                    "English",
+		}
+
+		dictList = append(dictList, dictWord)
+		delete(wordList, word) // Remove the word from wordList
+		processingDuration += time.Since(processingStart)
+
+		if len(dictList) >= dictionaryImportBatchSize {
+			if err := flushWords(); err != nil {
+				return fmt.Errorf("write dictionary batch: %w", err)
+			}
+		}
+	}
+
+	if len(dictList) > 0 {
+		if err := flushWords(); err != nil {
+			return fmt.Errorf("write final dictionary batch: %w", err)
+		}
 	}
 
 	fmt.Printf("Dictionary import complete: %d rows inserted; processing %s; database writes %s.\n",
 		insertedCount, processingDuration.Round(time.Millisecond), writeDuration.Round(time.Millisecond))
 	return nil
+}
+
+func flushDictionaryWords(dbConn *gorm.DB, dictList []tables.DictionaryWord) (int, error) {
+	if len(dictList) == 0 {
+		return 0, nil
+	}
+	if err := tables.AddDictionaryWords(dbConn, dictList); err != nil {
+		return 0, fmt.Errorf("insert %d dictionary words: %w", len(dictList), err)
+	}
+	return len(dictList), nil
 }
 
 // processFile reads a file and adds all words to the word list

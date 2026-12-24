@@ -4,7 +4,7 @@
         <div class="mb-3">
             <label for="numberToCheck" class="form-label">Number to Check</label>
             <input type="text" class="form-control" id="numberToCheck" name="numberToCheck" placeholder="Enter a number" required>
-            <div class="form-text">Enter a positive integer to check if it is a prime number.</div>
+            <div class="form-text">Enter an integer to check its prime classifications. Supported types include prime, emirp, circular, palindromic, twin, cousin, sexy, Sophie Germain, safe, Mersenne, and Fermat primes. A number may match multiple types; semiprimes are reported separately.</div>
         </div>
         <button type="submit" class="btn btn-primary">Check</button>
     </form>
@@ -14,8 +14,10 @@
             <div class="card-body">
                 <h5 class="card-title">Result</h5>
                 <p class="card-text fs-4" id="resultText"></p>
-                <p class="card-text fs-4" id="emirpText" style="display:none;"></p>
-                <p class="card-text fs-4" id="circularPrimeText" style="display:none;"></p>
+                <div id="primeTypesContainer" style="display:none;">
+                    <h6>Prime classifications</h6>
+                    <ul id="primeTypesList" class="list-group list-group-flush"></ul>
+                </div>
                 <p class="card-text fs-4" id="semiprimeText" style="display:none;"></p>
             </div>
         </div>
@@ -30,8 +32,8 @@
         const resultContainer = document.getElementById('resultContainer');
         const errorContainer = document.getElementById('errorContainer');
         const resultText = document.getElementById('resultText');
-        const emirpText = document.getElementById('emirpText');
-        const circularPrimeText = document.getElementById('circularPrimeText');
+        const primeTypesContainer = document.getElementById('primeTypesContainer');
+        const primeTypesList = document.getElementById('primeTypesList');
         const semiprimeText = document.getElementById('semiprimeText');
 
         form.addEventListener('submit', function(e) {
@@ -44,8 +46,8 @@
 
             resultContainer.style.display = 'none';
             errorContainer.style.display = 'none';
-            emirpText.style.display = 'none';
-            circularPrimeText.style.display = 'none';
+            primeTypesContainer.style.display = 'none';
+            primeTypesList.replaceChildren();
             semiprimeText.style.display = 'none';
 
             const number = document.getElementById('numberToCheck').value;
@@ -68,15 +70,14 @@
                 .then(function(data) {
                     if (data.isPrime) {
                         resultText.innerHTML = '<span class="text-success"><i class="bi bi-check-circle-fill"></i> Yes, it is prime!</span>';
-
-                        if (data.isEmirp) {
-                            emirpText.innerHTML = '<span class="text-info"><i class="bi bi-arrows"></i> And it is also an Emirp!</span>';
-                            emirpText.style.display = 'block';
-                        }
-
-                        if (data.isCircularPrime) {
-                            circularPrimeText.innerHTML = '<span class="text-primary"><i class="bi bi-arrow-clockwise"></i> And it is also a Circular Prime!</span>';
-                            circularPrimeText.style.display = 'block';
+                        (data.primeTypes || []).forEach(function(primeType) {
+                            const item = document.createElement('li');
+                            item.className = 'list-group-item';
+                            item.textContent = primeType;
+                            primeTypesList.appendChild(item);
+                        });
+                        if (primeTypesList.childElementCount > 0) {
+                            primeTypesContainer.style.display = 'block';
                         }
                     } else {
                         resultText.innerHTML = '<span class="text-warning"><i class="bi bi-x-circle-fill"></i> No, it is not prime.</span>';

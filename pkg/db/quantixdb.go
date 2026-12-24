@@ -2,11 +2,14 @@ package db
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"quantix-math/pkg/config"
 	"quantix-math/pkg/db/tables"
 
-	iris "github.com/caretdev/gorm-iris"
+	duckdb "github.com/greysquirr3l/gorm-duckdb-driver"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func InitDatabase() (*gorm.DB, error) {
@@ -17,7 +20,7 @@ func InitDatabase() (*gorm.DB, error) {
 
 	if err := conn.AutoMigrate(&tables.DictionaryWord{}); err != nil {
 		_ = CloseConnection(conn)
-		return nil, fmt.Errorf("migrate IRIS schema: %w", err)
+		return nil, fmt.Errorf("migrate DuckDB schema: %w", err)
 	}
 
 	return conn, nil
@@ -29,17 +32,42 @@ func InitConnection() (*gorm.DB, error) {
 		return nil, fmt.Errorf("error loading config: %w", err)
 	}
 
-	dsn, err := cfg.IRISDSN()
-	if err != nil {
-		return nil, err
+	if cfg.DBPath == "" {
+		return nil, fmt.Errorf("database path is empty; set QUANTIX_DB_PATH or db_path in settings/appsettings.json")
+	}
+	if cfg.DBPath != ":memory:" {
+		if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0755); err != nil {
+			return nil, fmt.Errorf("create database directory: %w", err)
+		}
 	}
 
-	db, err := gorm.Open(iris.Open(dsn), &gorm.Config{})
+	db, err := gorm.Open(duckdb.Open(cfg.DBPath), &gorm.Config{})
 	if err != nil {
-		return nil, fmt.Errorf("open IRIS connection: %w", err)
+		return nil, fmt.Errorf("open DuckDB database: %w", err)
+	}
+	if err := configureDuckDBCallbacks(db); err != nil {
+		_ = CloseConnection(db)
+		return nil, fmt.Errorf("configure DuckDB query callbacks: %w", err)
 	}
 
 	return db, nil
+}
+
+func configureDuckDBCallbacks(db *gorm.DB) error {
+	if err := db.Callback().Query().Before("gorm:query").Register("quantix:duckdb_from_clause", ensureDuckDBFromClause); err != nil {
+		return err
+	}
+	return db.Callback().Row().Before("gorm:row").Register("quantix:duckdb_row_from_clause", ensureDuckDBFromClause)
+}
+
+func ensureDuckDBFromClause(tx *gorm.DB) {
+	if tx.Statement.Schema == nil {
+		return
+	}
+	if tx.Statement.Table == "" {
+		tx.Statement.Table = tx.Statement.Schema.Table
+	}
+	tx.Statement.AddClauseIfNotExists(clause.From{Tables: []clause.Table{{Name: tx.Statement.Table}}})
 }
 
 // CloseConnection closes the database connection

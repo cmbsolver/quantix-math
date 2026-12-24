@@ -2,13 +2,12 @@ package tables
 
 import (
 	"fmt"
-	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
-	iris "github.com/caretdev/gorm-iris"
+	duckdb "github.com/greysquirr3l/gorm-duckdb-driver"
 	"gorm.io/gorm"
 )
 
@@ -80,17 +79,17 @@ func TestBuildDictionaryWordsInsert(t *testing.T) {
 	}
 }
 
-func TestAddDictionaryWordsIRIS(t *testing.T) {
-	db := openDisposableIRIS(t)
-	prefix := fmt.Sprintf("BULKTEST%dX", time.Now().UnixNano())
+func TestAddDictionaryWordsDuckDB(t *testing.T) {
+	db := openDisposableDuckDB(t)
+	createDictionaryWordsCheckTable(t, db)
+	prefix := "BULKTEST"
 	words := makeDictionaryWordBatch(prefix, dictionaryWordInsertChunkSize+1)
-	defer deleteDictionaryWordBatch(t, db, words)
 
 	if err := AddDictionaryWords(db, words); err != nil {
 		t.Fatalf("insert rows across SQL chunks: %v", err)
 	}
 	var inserted []DictionaryWord
-	if err := db.Where("dict_word LIKE ?", prefix+"%").Order("dict_word ASC").Find(&inserted).Error; err != nil {
+	if err := db.Raw("SELECT * FROM dictionary_words WHERE dict_word LIKE ? ORDER BY dict_word ASC", prefix+"%").Scan(&inserted).Error; err != nil {
 		t.Fatalf("query inserted rows: %v", err)
 	}
 	if len(inserted) != len(words) {
@@ -102,12 +101,12 @@ func TestAddDictionaryWordsIRIS(t *testing.T) {
 
 	rollbackPrefix := prefix + "ROLLBACK"
 	rollbackWords := makeDictionaryWordBatch(rollbackPrefix, dictionaryWordInsertChunkSize+1)
-	rollbackWords[len(rollbackWords)-1].RuneglishWordText = strings.Repeat("x", 65536)
+	rollbackWords[len(rollbackWords)-1].DictionaryWordText += "FAIL"
 	if err := AddDictionaryWords(db, rollbackWords); err == nil {
-		t.Fatal("expected oversized row to fail the second SQL statement")
+		t.Fatal("expected the constraint violation to fail the second SQL statement")
 	}
 	var rolledBack int64
-	if err := db.Model(&DictionaryWord{}).Where("dict_word LIKE ?", rollbackPrefix+"%").Count(&rolledBack).Error; err != nil {
+	if err := db.Raw("SELECT COUNT(*) FROM dictionary_words WHERE dict_word LIKE ?", rollbackPrefix+"%").Scan(&rolledBack).Error; err != nil {
 		t.Fatalf("count rolled-back rows: %v", err)
 	}
 	if rolledBack != 0 {
@@ -115,9 +114,10 @@ func TestAddDictionaryWordsIRIS(t *testing.T) {
 	}
 }
 
-func TestAddDictionaryWordsOuterTransactionIRIS(t *testing.T) {
-	db := openDisposableIRIS(t)
-	prefix := fmt.Sprintf("BULKOUTER%dX", time.Now().UnixNano())
+func TestAddDictionaryWordsOuterTransactionDuckDB(t *testing.T) {
+	db := openDisposableDuckDB(t)
+	createDictionaryWordsCheckTable(t, db)
+	prefix := "BULKOUTER"
 
 	committedWords := makeDictionaryWordBatch(prefix+"COMMIT", 2)
 	if err := db.Session(&gorm.Session{DisableNestedTransaction: true}).Transaction(func(tx *gorm.DB) error {
@@ -130,7 +130,7 @@ func TestAddDictionaryWordsOuterTransactionIRIS(t *testing.T) {
 	}
 	defer deleteDictionaryWordBatch(t, db, committedWords)
 	var committedCount int64
-	if err := db.Model(&DictionaryWord{}).Where("dict_word LIKE ?", prefix+"COMMIT%").Count(&committedCount).Error; err != nil {
+	if err := db.Raw("SELECT COUNT(*) FROM dictionary_words WHERE dict_word LIKE ?", prefix+"COMMIT%").Scan(&committedCount).Error; err != nil {
 		t.Fatalf("count committed rows: %v", err)
 	}
 	if committedCount != int64(len(committedWords)) {
@@ -138,7 +138,7 @@ func TestAddDictionaryWordsOuterTransactionIRIS(t *testing.T) {
 	}
 
 	rollbackWords := makeDictionaryWordBatch(prefix+"ROLLBACK", dictionaryWordInsertChunkSize+1)
-	rollbackWords[len(rollbackWords)-1].RuneglishWordText = strings.Repeat("x", 65536)
+	rollbackWords[len(rollbackWords)-1].DictionaryWordText += "FAIL"
 	err := db.Session(&gorm.Session{DisableNestedTransaction: true}).Transaction(func(tx *gorm.DB) error {
 		if err := AddDictionaryWords(tx, rollbackWords[:1]); err != nil {
 			return err
@@ -146,10 +146,10 @@ func TestAddDictionaryWordsOuterTransactionIRIS(t *testing.T) {
 		return AddDictionaryWords(tx, rollbackWords[1:])
 	})
 	if err == nil {
-		t.Fatal("expected second insert call to fail")
+		t.Fatal("expected the constraint violation in the second insert call")
 	}
 	var rolledBack int64
-	if err := db.Model(&DictionaryWord{}).Where("dict_word LIKE ?", prefix+"ROLLBACK%").Count(&rolledBack).Error; err != nil {
+	if err := db.Raw("SELECT COUNT(*) FROM dictionary_words WHERE dict_word LIKE ?", prefix+"ROLLBACK%").Scan(&rolledBack).Error; err != nil {
 		t.Fatalf("count rolled-back rows: %v", err)
 	}
 	if rolledBack != 0 {
@@ -157,61 +157,55 @@ func TestAddDictionaryWordsOuterTransactionIRIS(t *testing.T) {
 	}
 }
 
-func BenchmarkAddDictionaryWordsIRIS(b *testing.B) {
-	benchmarkDictionaryWordInsert(b, func(db *gorm.DB, words []DictionaryWord) error {
-		return AddDictionaryWords(db, words)
-	})
-}
-
-func BenchmarkGORMCreateDictionaryWordsIRIS(b *testing.B) {
-	benchmarkDictionaryWordInsert(b, func(db *gorm.DB, words []DictionaryWord) error {
-		return db.Transaction(func(tx *gorm.DB) error {
-			return tx.Create(&words).Error
-		})
-	})
-}
-
-func benchmarkDictionaryWordInsert(b *testing.B, insert func(*gorm.DB, []DictionaryWord) error) {
-	db := openDisposableIRIS(b)
-	batchSize := 750
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		b.StopTimer()
-		prefix := fmt.Sprintf("BULKBENCH%dX", time.Now().UnixNano())
-		words := makeDictionaryWordBatch(prefix, batchSize)
-		b.StartTimer()
-		if err := insert(db, words); err != nil {
-			b.Fatalf("insert benchmark batch: %v", err)
-		}
-		b.StopTimer()
-		deleteDictionaryWordBatch(b, db, words)
-		b.StartTimer()
-	}
-}
-
-func openDisposableIRIS(t testing.TB) *gorm.DB {
+func openDisposableDuckDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := os.Getenv("QUANTIX_IRIS_TEST_DSN")
-	if dsn == "" {
-		t.Skip("set QUANTIX_IRIS_TEST_DSN to an isolated disposable IRIS database to run this test")
-	}
-	db, err := gorm.Open(iris.Open(dsn), &gorm.Config{})
+	dbPath := filepath.Join(t.TempDir(), "quantix-test.duckdb")
+	db, err := gorm.Open(duckdb.Open(dbPath), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open disposable IRIS database: %v", err)
+		t.Fatalf("open disposable DuckDB database: %v", err)
 	}
 	if err := db.AutoMigrate(&DictionaryWord{}); err != nil {
 		t.Fatalf("ensure dictionary test schema: %v", err)
 	}
 	sqlDB, err := db.DB()
 	if err != nil {
-		t.Fatalf("get disposable IRIS connection: %v", err)
+		t.Fatalf("get disposable DuckDB connection: %v", err)
 	}
 	t.Cleanup(func() {
 		if err := sqlDB.Close(); err != nil {
-			t.Errorf("close disposable IRIS connection: %v", err)
+			t.Errorf("close disposable DuckDB connection: %v", err)
 		}
 	})
 	return db
+}
+
+func createDictionaryWordsCheckTable(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	if _, err := db.Statement.ConnPool.ExecContext(db.Statement.Context, "DROP TABLE dictionary_words"); err != nil {
+		t.Fatalf("drop migrated dictionary table: %v", err)
+	}
+	const schema = `CREATE TABLE dictionary_words (
+		dict_word VARCHAR,
+		dict_runeglish VARCHAR,
+		dict_rune VARCHAR,
+		dict_rune_no_doublet VARCHAR,
+		gem_sum BIGINT,
+		gem_sum_prime BOOLEAN,
+		gem_product VARCHAR,
+		gem_product_prime BOOLEAN,
+		dict_word_length INTEGER,
+		dict_runeglish_length INTEGER,
+		dict_rune_length INTEGER,
+		dict_rune_no_doublet_length INTEGER,
+		rune_pattern VARCHAR,
+		rune_pattern_no_doublet VARCHAR,
+		rune_distance_pattern VARCHAR,
+		"language" VARCHAR,
+		CHECK (dict_word NOT LIKE '%FAIL%')
+	)`
+	if _, err := db.Statement.ConnPool.ExecContext(db.Statement.Context, schema); err != nil {
+		t.Fatalf("create dictionary table with rollback constraint: %v", err)
+	}
 }
 
 func makeDictionaryWordBatch(prefix string, count int) []DictionaryWord {

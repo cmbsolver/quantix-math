@@ -543,7 +543,7 @@ const docTemplate = `{
         },
         "/api/prime": {
             "post": {
-                "description": "Returns the prime status of a given number",
+                "description": "Returns matching supported prime types and whether the number is semiprime",
                 "consumes": [
                     "application/json"
                 ],
@@ -553,7 +553,7 @@ const docTemplate = `{
                 "tags": [
                     "Math"
                 ],
-                "summary": "Check if a number is prime, emirp, circular prime, or semiprime",
+                "summary": "Check a number's prime classifications",
                 "parameters": [
                     {
                         "description": "Prime Check Request",
@@ -866,6 +866,12 @@ const docTemplate = `{
                 },
                 "number": {
                     "type": "string"
+                },
+                "primeTypes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

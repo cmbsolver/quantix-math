@@ -23,7 +23,7 @@ func IsEmirp(number *big.Int) bool {
 		return false
 	}
 
-	return IsPrime(reversedNumber)
+	return reversedNumber.Cmp(number) != 0 && IsPrime(reversedNumber)
 }
 
 // reverseString reverses a string.
