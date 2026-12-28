@@ -371,7 +371,10 @@
     <div id="runecalc-container" class="container">
         <!-- Input Area -->
     <div class="mb-3">
-        <label for="input-area" class="form-label text-label">Text To Calculate</label>
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <label for="input-area" class="form-label text-label mb-0">Text To Calculate</label>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#gematriaPrimusModal">Gematria Primus</button>
+        </div>
         <textarea id="input-area" rows="4" class="form-control"></textarea>
     </div>
 
@@ -621,6 +624,20 @@
         </div>
     </div>
 
+</div>
+
+<div class="modal fade" id="gematriaPrimusModal" tabindex="-1" aria-labelledby="gematriaPrimusModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="gematriaPrimusModalLabel">Gematria Primus</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                {{template "partials/gematria_primus_image" .}}
+            </div>
+        </div>
+    </div>
 </div>
 
 <div id="snackbar">Copied text</div>

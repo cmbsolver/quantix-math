@@ -32,6 +32,12 @@ func SetupUIRoutes(app *fiber.App) {
 		})
 	})
 
+	app.Get("/gematria-primus", func(c fiber.Ctx) error {
+		return c.Render("gematria_primus", fiber.Map{
+			"Title": "Gematria Primus",
+		})
+	})
+
 	app.Get("/file_to_csv", func(c fiber.Ctx) error {
 		return c.Render("file_to_csv", fiber.Map{
 			"Title": "File to CSV",
