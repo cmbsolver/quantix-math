@@ -2,7 +2,7 @@ package api
 
 import (
 	"fmt"
-	"io"
+	"log"
 
 	"quantix-math/pkg/db"
 	"quantix-math/pkg/db/tables"
@@ -74,9 +74,16 @@ func GetDictionaryWordsByParamHandler(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("failed to connect to database")
 	}
-	defer func() { _ = db.CloseConnection(conn) }()
+	defer func() {
+		if err := db.CloseConnection(conn); err != nil {
+			log.Printf("close dictionary database connection: %v", err)
+		}
+	}()
 
-	words := tables.GetDictionaryWordsByFilters(conn, filterMap)
+	words, err := tables.GetDictionaryWordsByFilters(conn, filterMap)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("failed to query dictionary")
+	}
 
 	return c.JSON(DictionaryWordsByParamResponse{
 		Words: words,
@@ -128,52 +135,78 @@ func DownloadDictionaryWordsExcelHandler(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("Database connection failed")
 	}
-	defer func() { _ = db.CloseConnection(conn) }()
+	defer func() {
+		if err := db.CloseConnection(conn); err != nil {
+			log.Printf("close dictionary database connection: %v", err)
+		}
+	}()
 
-	words := tables.GetDictionaryWordsByFilters(conn, filterMap)
+	words, err := tables.GetDictionaryWordsByFilters(conn, filterMap)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("Failed to query dictionary")
+	}
 
 	f := excelize.NewFile()
-	defer func() { _ = f.Close() }()
+	defer func() {
+		if err := f.Close(); err != nil {
+			log.Printf("close dictionary workbook: %v", err)
+		}
+	}()
 
 	sheet := "Words"
-	index, _ := f.NewSheet(sheet)
-	f.DeleteSheet("Sheet1")
+	index, err := f.NewSheet(sheet)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("Failed to create Excel worksheet")
+	}
+	if err := f.DeleteSheet("Sheet1"); err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("Failed to prepare Excel workbook")
+	}
 
 	// Set Headers
 	headers := []string{"Word", "Runeglish", "Rune", "Gem Sum", "Word Len", "Runeglish Len", "Rune Len", "Language"}
 	for i, h := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		f.SetCellValue(sheet, cell, h)
+		cell, err := excelize.CoordinatesToCellName(i+1, 1)
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).SendString("Failed to prepare Excel worksheet")
+		}
+		if err := f.SetCellValue(sheet, cell, h); err != nil {
+			return c.Status(fiber.StatusInternalServerError).SendString("Failed to write Excel worksheet")
+		}
 	}
 
 	// Set Data
 	for i, w := range words {
 		row := i + 2
-		f.SetCellValue(sheet, fmt.Sprintf("A%d", row), w.DictionaryWordText)
-		f.SetCellValue(sheet, fmt.Sprintf("B%d", row), w.RuneglishWordText)
-		f.SetCellValue(sheet, fmt.Sprintf("C%d", row), w.RuneWordText)
-		f.SetCellValue(sheet, fmt.Sprintf("D%d", row), w.GemSum)
-		f.SetCellValue(sheet, fmt.Sprintf("E%d", row), w.DictionaryWordLength)
-		f.SetCellValue(sheet, fmt.Sprintf("F%d", row), w.RuneglishWordLength)
-		f.SetCellValue(sheet, fmt.Sprintf("G%d", row), w.RuneWordLength)
-		f.SetCellValue(sheet, fmt.Sprintf("H%d", row), w.Language)
+		values := []any{
+			w.DictionaryWordText,
+			w.RuneglishWordText,
+			w.RuneWordText,
+			w.GemSum,
+			w.DictionaryWordLength,
+			w.RuneglishWordLength,
+			w.RuneWordLength,
+			w.Language,
+		}
+		for column, value := range values {
+			cell, err := excelize.CoordinatesToCellName(column+1, row)
+			if err != nil {
+				return c.Status(fiber.StatusInternalServerError).SendString("Failed to prepare Excel worksheet")
+			}
+			if err := f.SetCellValue(sheet, cell, value); err != nil {
+				return c.Status(fiber.StatusInternalServerError).SendString("Failed to write Excel worksheet")
+			}
+		}
 	}
 
 	f.SetActiveSheet(index)
+	workbook, err := f.WriteToBuffer()
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("Failed to generate Excel file")
+	}
 
 	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	c.Set("Content-Disposition", "attachment; filename=dictionary_words_search.xlsx")
-
-	// Stream file to response
-	reader, writer := io.Pipe()
-	go func() {
-		defer writer.Close()
-		if err := f.Write(writer); err != nil {
-			fmt.Printf("Excel write error: %v\n", err)
-		}
-	}()
-
-	return c.SendStream(reader)
+	return c.Send(workbook.Bytes())
 }
 
 type AnagramRequest struct {
@@ -211,9 +244,16 @@ func GetAnagramsHandler(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("failed to connect to database")
 	}
-	defer func() { _ = db.CloseConnection(conn) }()
+	defer func() {
+		if err := db.CloseConnection(conn); err != nil {
+			log.Printf("close dictionary database connection: %v", err)
+		}
+	}()
 
-	anagramWords := tables.GetAnagrams(conn, req.Word, req.Type)
+	anagramWords, err := tables.GetAnagrams(conn, req.Word, req.Type)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("failed to query anagrams")
+	}
 	var anagrams []string
 	for _, w := range anagramWords {
 		switch req.Type {

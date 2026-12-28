@@ -2,6 +2,7 @@ package api
 
 import (
 	"io"
+	"log"
 	"quantix-math/pkg/binutils"
 
 	"github.com/gofiber/fiber/v3"
@@ -48,7 +49,11 @@ func FileToCSVHandler(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString("Failed to open file")
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			log.Printf("close uploaded file: %v", err)
+		}
+	}()
 
 	content, err := io.ReadAll(file)
 	if err != nil {

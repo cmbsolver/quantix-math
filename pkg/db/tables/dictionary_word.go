@@ -101,7 +101,7 @@ func buildDictionaryWordsInsert(dictionaryWords []DictionaryWord) (string, []any
 	return query.String(), args
 }
 
-func GetDictionaryWordsByFilters(db *gorm.DB, filters map[string]int) []DictionaryWord {
+func GetDictionaryWordsByFilters(db *gorm.DB, filters map[string]int) ([]DictionaryWord, error) {
 	var dictionaryWords []DictionaryWord
 
 	query := db.Model(&DictionaryWord{}).Order("dict_word ASC")
@@ -109,9 +109,11 @@ func GetDictionaryWordsByFilters(db *gorm.DB, filters map[string]int) []Dictiona
 		query = query.Where(fmt.Sprintf("%s = ?", field), value)
 	}
 
-	query.Find(&dictionaryWords)
+	if err := query.Find(&dictionaryWords).Error; err != nil {
+		return nil, err
+	}
 
-	return sortDistinctDictionaryWords(dictionaryWords)
+	return sortDistinctDictionaryWords(dictionaryWords), nil
 }
 
 func sortDistinctDictionaryWords(words []DictionaryWord) []DictionaryWord {
@@ -237,11 +239,11 @@ func GetRecordCount(db *gorm.DB) (int64, error) {
 
 // GetAnagrams finds all words in the dictionary that are anagrams of the input word.
 // searchType can be "latin", "runeglish", or "rune".
-func GetAnagrams(db *gorm.DB, word string, searchType string) []DictionaryWord {
+func GetAnagrams(db *gorm.DB, word string, searchType string) ([]DictionaryWord, error) {
 	var words []DictionaryWord
 	word = strings.TrimSpace(word)
 	if word == "" {
-		return nil
+		return nil, nil
 	}
 
 	lengthColumn := "dict_word_length"
@@ -257,7 +259,9 @@ func GetAnagrams(db *gorm.DB, word string, searchType string) []DictionaryWord {
 
 	length := len([]rune(word))
 	// Only fetch words of the same length to narrow down candidates.
-	db.Model(&DictionaryWord{}).Where(fmt.Sprintf("%s = ?", lengthColumn), length).Find(&words)
+	if err := db.Model(&DictionaryWord{}).Where(fmt.Sprintf("%s = ?", lengthColumn), length).Find(&words).Error; err != nil {
+		return nil, err
+	}
 
 	targetSorted := sortString(word)
 	var anagrams []DictionaryWord
@@ -281,7 +285,7 @@ func GetAnagrams(db *gorm.DB, word string, searchType string) []DictionaryWord {
 		}
 	}
 
-	return sortDistinctDictionaryWords(anagrams)
+	return sortDistinctDictionaryWords(anagrams), nil
 }
 
 func sortString(w string) string {
