@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 // ImageMetadata represents the metadata for an image
@@ -111,7 +111,7 @@ func extractJFIF(data []byte) (*JFIFMetadata, error) {
 // @Param   id   path      string  true  "Page ID"
 // @Success 200  {object}  ImageMetadata
 // @Router /api/liber-primus/metadata/{id} [get]
-func GetMetadataHandler(c *fiber.Ctx) error {
+func GetMetadataHandler(c fiber.Ctx) error {
 	id := c.Params("id")
 
 	imagePath := fmt.Sprintf("assets/files/images/%s.jpg", id)

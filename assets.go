@@ -3,7 +3,7 @@ package main
 import (
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/valyala/fasthttp"
 )
 
@@ -16,13 +16,13 @@ func registerAssets(app *fiber.App) {
 	}
 	assetHandler := assetFS.NewRequestHandler()
 
-	app.Use(assetRoutePrefix, func(c *fiber.Ctx) error {
+	app.Use(assetRoutePrefix, func(c fiber.Ctx) error {
 		path := c.Path()
 		if path != assetRoutePrefix && !strings.HasPrefix(path, assetRoutePrefix+"/") {
 			return c.Next()
 		}
 
-		assetHandler(c.Context())
+		assetHandler(c.RequestCtx())
 		return nil
 	})
 }

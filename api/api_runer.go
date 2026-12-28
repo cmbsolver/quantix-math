@@ -4,7 +4,7 @@ import (
 	"quantix-math/pkg/utility/runelib"
 	"quantix-math/pkg/utility/runer"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type CalculateLinesRequest struct {
@@ -21,9 +21,9 @@ type CalculateLinesRequest struct {
 // @Success 200      {array}   string
 // @Failure 400      {string}  string "Invalid request body"
 // @Router /api/runer/calculate-lines [post]
-func CalculateLinesHandler(c *fiber.Ctx) error {
+func CalculateLinesHandler(c fiber.Ctx) error {
 	var req CalculateLinesRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid request body")
 	}
 

@@ -3,7 +3,7 @@ package routes
 import (
 	"quantix-math/api"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 func RegisterAPIRoutes(app *fiber.App) {

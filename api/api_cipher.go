@@ -3,7 +3,7 @@ package api
 import (
 	"quantix-math/pkg/cryptanalysis"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type CipherAnalyzeRequest struct {
@@ -20,9 +20,9 @@ type CipherAnalyzeError struct {
 }
 
 // CipherAnalyzeHandler handles cipher-statistics and ranking requests.
-func CipherAnalyzeHandler(c *fiber.Ctx) error {
+func CipherAnalyzeHandler(c fiber.Ctx) error {
 	var req CipherAnalyzeRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(CipherAnalyzeError{Error: "Invalid request body"})
 	}
 
@@ -39,9 +39,9 @@ func CipherAnalyzeHandler(c *fiber.Ctx) error {
 }
 
 // MatsuiAnalyzeHandler handles Matsui linear cryptanalysis requests.
-func MatsuiAnalyzeHandler(c *fiber.Ctx) error {
+func MatsuiAnalyzeHandler(c fiber.Ctx) error {
 	var req MatsuiAnalyzeRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(CipherAnalyzeError{Error: "Invalid request body"})
 	}
 

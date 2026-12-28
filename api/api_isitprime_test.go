@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 func TestGetIsItPrimeHandlerReturnsPrimeTypes(t *testing.T) {
@@ -33,6 +33,23 @@ func TestGetIsItPrimeHandlerKeepsSemiprimeSeparate(t *testing.T) {
 	}
 	if len(response.PrimeTypes) != 0 {
 		t.Fatalf("composite prime types = %v, want none", response.PrimeTypes)
+	}
+}
+
+func TestGetIsItPrimeHandlerRejectsMalformedBody(t *testing.T) {
+	app := fiber.New()
+	app.Post("/api/prime", GetIsItPrimeHandler)
+
+	request := httptest.NewRequest(http.MethodPost, "/api/prime", strings.NewReader(`{"number":`))
+	request.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	response, err := app.Test(request)
+	if err != nil {
+		t.Fatalf("send malformed prime check request: %v", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusBadRequest {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("malformed request status = %d, want %d; body: %s", response.StatusCode, http.StatusBadRequest, body)
 	}
 }
 

@@ -22,8 +22,8 @@ import (
 	"quantix-math/pkg/utility/loader"
 	"quantix-math/routes" // Import the new routes package
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/swagger" // fiber-swagger middleware
+	"github.com/gofiber/contrib/v3/swaggo"
+	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/template/html/v2"
 )
 
@@ -51,7 +51,7 @@ func main() {
 
 	// Setup Routes
 	registerAssets(app)
-	app.Get("/swagger/*", swagger.HandlerDefault) // default
+	registerSwagger(app)
 	routes.RegisterAPIRoutes(app)
 	routes.SetupUIRoutes(app)
 
@@ -59,4 +59,8 @@ func main() {
 	if listenErr != nil {
 		log.Fatalf("Server failed to start: %v", listenErr)
 	}
+}
+
+func registerSwagger(app *fiber.App) {
+	app.Get("/swagger/*", swaggo.HandlerDefault)
 }

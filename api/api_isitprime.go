@@ -5,7 +5,7 @@ import (
 	"math/big"
 	"quantix-math/pkg/sequences"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type IsItPrimeRequest struct {
@@ -31,9 +31,9 @@ type IsItPrimeResponse struct {
 // @Success 200      {object}  IsItPrimeResponse
 // @Failure 400      {string}  string "Invalid request body or number"
 // @Router /api/prime [post]
-func GetIsItPrimeHandler(c *fiber.Ctx) error {
+func GetIsItPrimeHandler(c fiber.Ctx) error {
 	var req IsItPrimeRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid request body")
 	}
 

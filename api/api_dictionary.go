@@ -7,7 +7,7 @@ import (
 	"quantix-math/pkg/db"
 	"quantix-math/pkg/db/tables"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -41,9 +41,9 @@ type DictionaryWordsByParamResponse struct {
 // @Failure 400      {string}  string "Invalid request body or filters"
 // @Failure 500      {string}  string "Internal server error"
 // @Router /api/dictionary/words [post]
-func GetDictionaryWordsByParamHandler(c *fiber.Ctx) error {
+func GetDictionaryWordsByParamHandler(c fiber.Ctx) error {
 	var req DictionaryWordsByParamRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid request body")
 	}
 
@@ -95,8 +95,8 @@ func GetDictionaryWordsByParamHandler(c *fiber.Ctx) error {
 // @Failure 400    {string}  string "Invalid or mismatched parameters"
 // @Failure 500    {string}  string "Internal server error"
 // @Router /api/dictionary/words/download [get]
-func DownloadDictionaryWordsExcelHandler(c *fiber.Ctx) error {
-	queryArgs := c.Context().QueryArgs()
+func DownloadDictionaryWordsExcelHandler(c fiber.Ctx) error {
+	queryArgs := c.RequestCtx().QueryArgs()
 	fieldArgs := queryArgs.PeekMulti("field")
 	paramArgs := queryArgs.PeekMulti("param")
 
@@ -197,9 +197,9 @@ type AnagramResponse struct {
 // @Failure 400      {string}  string "Invalid request body or word"
 // @Failure 500      {string}  string "Internal server error"
 // @Router /api/dictionary/anagrams [post]
-func GetAnagramsHandler(c *fiber.Ctx) error {
+func GetAnagramsHandler(c fiber.Ctx) error {
 	var req AnagramRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid request body")
 	}
 

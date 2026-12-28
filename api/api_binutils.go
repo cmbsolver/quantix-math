@@ -4,7 +4,7 @@ import (
 	"io"
 	"quantix-math/pkg/binutils"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type BytesToCSVResponse struct {
@@ -38,7 +38,7 @@ type CSVToBase64Response struct {
 // @Failure 400   {string}  string "File upload required"
 // @Failure 500   {string}  string "Internal server error"
 // @Router /api/binutils/file-to-csv [post]
-func FileToCSVHandler(c *fiber.Ctx) error {
+func FileToCSVHandler(c fiber.Ctx) error {
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("File upload required")
@@ -69,9 +69,9 @@ func FileToCSVHandler(c *fiber.Ctx) error {
 // @Success 200      {file}    binary
 // @Failure 400      {string}  string "Invalid request body or CSV format"
 // @Router /api/binutils/csv-to-bytes [post]
-func CSVToBytesHandler(c *fiber.Ctx) error {
+func CSVToBytesHandler(c fiber.Ctx) error {
 	var req CSVToBytesRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid request body")
 	}
 
@@ -97,9 +97,9 @@ func CSVToBytesHandler(c *fiber.Ctx) error {
 // @Success 200      {object}  BytesToCSVResponse
 // @Failure 400      {string}  string "Invalid request body or Base64 format"
 // @Router /api/binutils/base64-to-csv [post]
-func Base64ToCSVHandler(c *fiber.Ctx) error {
+func Base64ToCSVHandler(c fiber.Ctx) error {
 	var req Base64ToCSVRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid request body")
 	}
 
@@ -122,9 +122,9 @@ func Base64ToCSVHandler(c *fiber.Ctx) error {
 // @Success 200      {object}  CSVToBase64Response
 // @Failure 400      {string}  string "Invalid request body or CSV format"
 // @Router /api/binutils/csv-to-base64 [post]
-func CSVToBase64Handler(c *fiber.Ctx) error {
+func CSVToBase64Handler(c fiber.Ctx) error {
 	var req CSVToBase64Request
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString("Invalid request body")
 	}
 

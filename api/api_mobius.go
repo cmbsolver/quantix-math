@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 var mobiusCalc = sequences.NewMobiusCalculator(1000000)
@@ -42,9 +42,9 @@ type MobiusDirectResponse struct {
 // @Success 200      {array}   MobiusDirectResponse
 // @Failure 400      {object}  MobiusErrorResponse
 // @Router /api/mobius/direct [post]
-func MobiusDirectHandler(c *fiber.Ctx) error {
+func MobiusDirectHandler(c fiber.Ctx) error {
 	var req MobiusDirectRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(MobiusErrorResponse{Error: "Invalid request"})
 	}
 
@@ -88,9 +88,9 @@ func MobiusDirectHandler(c *fiber.Ctx) error {
 // @Success 200      {array}   float64
 // @Failure 400      {object}  MobiusErrorResponse
 // @Router /api/mobius/mask [post]
-func MobiusMaskHandler(c *fiber.Ctx) error {
+func MobiusMaskHandler(c fiber.Ctx) error {
 	var req MobiusMaskRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(MobiusErrorResponse{Error: "Invalid request"})
 	}
 
@@ -123,9 +123,9 @@ type MobiusDivisorResponse struct {
 // @Success 200      {object}  MobiusDivisorResponse
 // @Failure 400      {object}  MobiusErrorResponse
 // @Router /api/mobius/divisor [post]
-func MobiusDivisorHandler(c *fiber.Ctx) error {
+func MobiusDivisorHandler(c fiber.Ctx) error {
 	var req MobiusDivisorRequest
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.Bind().Body(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(MobiusErrorResponse{Error: "Invalid request"})
 	}
 
