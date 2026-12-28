@@ -543,7 +543,7 @@ const docTemplate = `{
         },
         "/api/prime": {
             "post": {
-                "description": "Returns matching supported prime types and whether the number is semiprime",
+                "description": "Returns matching supported prime types, twin and sexy prime partners, and whether the number is semiprime",
                 "consumes": [
                     "application/json"
                 ],
@@ -874,6 +874,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "primeTypes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "sexyPrimePartners": {
+                    "description": "Prime numbers at a distance of six from the input number",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "twinPrimePartners": {
+                    "description": "Prime numbers at a distance of two from the input number",
                     "type": "array",
                     "items": {
                         "type": "string"

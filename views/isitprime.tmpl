@@ -18,6 +18,8 @@
                     <h6>Prime classifications</h6>
                     <ul id="primeTypesList" class="list-group list-group-flush"></ul>
                 </div>
+                <p class="card-text" id="twinPrimePartners" style="display:none;"></p>
+                <p class="card-text" id="sexyPrimePartners" style="display:none;"></p>
                 <p class="card-text fs-4" id="semiprimeText" style="display:none;"></p>
             </div>
         </div>
@@ -34,6 +36,8 @@
         const resultText = document.getElementById('resultText');
         const primeTypesContainer = document.getElementById('primeTypesContainer');
         const primeTypesList = document.getElementById('primeTypesList');
+        const twinPrimePartners = document.getElementById('twinPrimePartners');
+        const sexyPrimePartners = document.getElementById('sexyPrimePartners');
         const semiprimeText = document.getElementById('semiprimeText');
 
         form.addEventListener('submit', function(e) {
@@ -48,6 +52,8 @@
             errorContainer.style.display = 'none';
             primeTypesContainer.style.display = 'none';
             primeTypesList.replaceChildren();
+            twinPrimePartners.style.display = 'none';
+            sexyPrimePartners.style.display = 'none';
             semiprimeText.style.display = 'none';
 
             const number = document.getElementById('numberToCheck').value;
@@ -79,6 +85,17 @@
                         if (primeTypesList.childElementCount > 0) {
                             primeTypesContainer.style.display = 'block';
                         }
+                        const twinValues = data.twinPrimePartners || [];
+                        twinPrimePartners.textContent = twinValues.length > 0
+                            ? 'Twin prime partner(s) at ±2: ' + twinValues.join(', ')
+                            : 'No twin prime partner found at ±2.';
+                        twinPrimePartners.style.display = 'block';
+
+                        const sexyValues = data.sexyPrimePartners || [];
+                        sexyPrimePartners.textContent = sexyValues.length > 0
+                            ? 'Sexy prime partner(s) at ±6: ' + sexyValues.join(', ')
+                            : 'No sexy prime partner found at ±6.';
+                        sexyPrimePartners.style.display = 'block';
                     } else {
                         resultText.innerHTML = '<span class="text-warning"><i class="bi bi-x-circle-fill"></i> No, it is not prime.</span>';
                     }

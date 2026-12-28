@@ -13,17 +13,19 @@ type IsItPrimeRequest struct {
 }
 
 type IsItPrimeResponse struct {
-	Number          string   `json:"number"`
-	IsPrime         bool     `json:"isPrime"`
-	IsEmirp         bool     `json:"isEmirp"`
-	IsCircularPrime bool     `json:"isCircularPrime"`
-	IsSemiprime     bool     `json:"isSemiprime"`
-	PrimeTypes      []string `json:"primeTypes"`
+	Number            string   `json:"number"`
+	IsPrime           bool     `json:"isPrime"`
+	IsEmirp           bool     `json:"isEmirp"`
+	IsCircularPrime   bool     `json:"isCircularPrime"`
+	IsSemiprime       bool     `json:"isSemiprime"`
+	PrimeTypes        []string `json:"primeTypes"`
+	TwinPrimePartners []string `json:"twinPrimePartners"`
+	SexyPrimePartners []string `json:"sexyPrimePartners"`
 }
 
 // GetIsItPrimeHandler handles the prime check request
 // @Summary Check a number's prime classifications
-// @Description Returns matching supported prime types and whether the number is semiprime
+// @Description Returns matching supported prime types, twin and sexy prime partners, and whether the number is semiprime
 // @Tags Math
 // @Accept  json
 // @Produce  json
@@ -51,17 +53,36 @@ func GetIsItPrimeHandler(c fiber.Ctx) error {
 	isPrime := sequences.IsPrime(number)
 	isEmirp := sequences.IsEmirp(number)
 	isCircularPrime := sequences.IsCircularPrime(number)
-	isSemiPrime := sequences.IsSemiPrime(number)
+	isSemiPrime := !isPrime && sequences.IsSemiPrime(number)
 	primeTypes := sequences.PrimeTypes(number)
+	twinPartners := primeNeighborValues(number, 2, isPrime)
+	sexyPartners := primeNeighborValues(number, 6, isPrime)
 
 	response := &IsItPrimeResponse{
-		Number:          req.Number,
-		IsPrime:         isPrime,
-		IsEmirp:         isEmirp,
-		IsCircularPrime: isCircularPrime,
-		IsSemiprime:     isSemiPrime,
-		PrimeTypes:      primeTypes,
+		Number:            req.Number,
+		IsPrime:           isPrime,
+		IsEmirp:           isEmirp,
+		IsCircularPrime:   isCircularPrime,
+		IsSemiprime:       isSemiPrime,
+		PrimeTypes:        primeTypes,
+		TwinPrimePartners: twinPartners,
+		SexyPrimePartners: sexyPartners,
 	}
 
 	return c.JSON(response)
+}
+
+func primeNeighborValues(number *big.Int, distance int64, isPrime bool) []string {
+	partners := make([]string, 0, 2)
+	if !isPrime {
+		return partners
+	}
+
+	for _, offset := range []int64{-distance, distance} {
+		neighbor := new(big.Int).Add(new(big.Int).Set(number), big.NewInt(offset))
+		if neighbor.Sign() > 0 && sequences.IsPrime(neighbor) {
+			partners = append(partners, neighbor.String())
+		}
+	}
+	return partners
 }

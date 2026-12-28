@@ -133,6 +133,16 @@ definitions:
         items:
           type: string
         type: array
+      sexyPrimePartners:
+        description: Prime numbers at a distance of six from the input number
+        items:
+          type: string
+        type: array
+      twinPrimePartners:
+        description: Prime numbers at a distance of two from the input number
+        items:
+          type: string
+        type: array
     type: object
   api.JFIFMetadata:
     properties:
@@ -628,7 +638,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Returns matching supported prime types and whether the number is semiprime
+      description: Returns matching supported prime types, twin and sexy prime partners, and whether the number is semiprime
       parameters:
       - description: Prime Check Request
         in: body

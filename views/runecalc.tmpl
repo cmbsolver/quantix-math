@@ -156,6 +156,11 @@
         .number-indicator.palindromic { background-color: #ff99cc; color: #000; }
         .number-indicator.mersenne { background-color: #ff5722; color: #fff; }
         .number-indicator.sophie { background-color: #00bcd4; color: #fff; }
+        .number-indicator.twin { background-color: #795548; color: #fff; }
+        .number-indicator.cousin { background-color: #607d8b; color: #fff; }
+        .number-indicator.sexy { background-color: #9b59b6; color: #fff; }
+        .number-indicator.safe { background-color: #2e7d32; color: #fff; }
+        .number-indicator.fermat { background-color: #c0392b; color: #fff; }
         .number-indicator.fibonacci { background-color: #57151e; color: #fff; }
         .number-indicator.lucas { background-color: #091347; color: #fff; }
         .number-indicator.reversable { background-color: #3f0060; color: #fff; }
@@ -205,6 +210,11 @@
         .gp-word-palindromic-prime, .gp-line-sum-palindromic-prime { color: #000; background-color: #ff99cc; }
         .gp-word-mersenne-prime, .gp-line-sum-mersenne-prime { color: #fff; background-color: #ff5722; }
         .gp-word-sophie-germain-prime, .gp-line-sum-sophie-germain-prime { color: #fff; background-color: #00bcd4; }
+        .gp-word-twin-prime, .gp-line-sum-twin-prime { color: #fff; background-color: #795548; }
+        .gp-word-cousin-prime, .gp-line-sum-cousin-prime { color: #fff; background-color: #607d8b; }
+        .gp-word-sexy-prime, .gp-line-sum-sexy-prime { color: #fff; background-color: #9b59b6; }
+        .gp-word-safe-prime, .gp-line-sum-safe-prime { color: #fff; background-color: #2e7d32; }
+        .gp-word-fermat-prime, .gp-line-sum-fermat-prime { color: #fff; background-color: #c0392b; }
 
         /* Multi-color support */
         .gp-word-box.multi-color, .gp-line-sum-multi-color {
@@ -226,7 +236,8 @@
         }
 
         .gp-line-sum-nonprime, .gp-line-sum-prime, .gp-line-sum-emirp, .gp-line-sum-circular-prime, .gp-line-sum-semi-prime,
-        .gp-line-sum-palindromic-prime, .gp-line-sum-mersenne-prime, .gp-line-sum-sophie-germain-prime {
+        .gp-line-sum-palindromic-prime, .gp-line-sum-mersenne-prime, .gp-line-sum-sophie-germain-prime,
+        .gp-line-sum-twin-prime, .gp-line-sum-cousin-prime, .gp-line-sum-sexy-prime, .gp-line-sum-safe-prime, .gp-line-sum-fermat-prime {
             margin-left: auto;
             font-weight: bold;
             padding: 6px 12px;
@@ -242,6 +253,11 @@
         [data-bs-theme="dark"] .gp-word-palindromic-prime, [data-bs-theme="dark"] .gp-line-sum-palindromic-prime { background-color: #cc0066; color: #fff; }
         [data-bs-theme="dark"] .gp-word-mersenne-prime, [data-bs-theme="dark"] .gp-line-sum-mersenne-prime { background-color: #b23c17; color: #fff; }
         [data-bs-theme="dark"] .gp-word-sophie-germain-prime, [data-bs-theme="dark"] .gp-line-sum-sophie-germain-prime { background-color: #008ba3; color: #fff; }
+        [data-bs-theme="dark"] .gp-word-twin-prime, [data-bs-theme="dark"] .gp-line-sum-twin-prime { background-color: #5d4037; color: #fff; }
+        [data-bs-theme="dark"] .gp-word-cousin-prime, [data-bs-theme="dark"] .gp-line-sum-cousin-prime { background-color: #455a64; color: #fff; }
+        [data-bs-theme="dark"] .gp-word-sexy-prime, [data-bs-theme="dark"] .gp-line-sum-sexy-prime { background-color: #6c3483; color: #fff; }
+        [data-bs-theme="dark"] .gp-word-safe-prime, [data-bs-theme="dark"] .gp-line-sum-safe-prime { background-color: #1b5e20; color: #fff; }
+        [data-bs-theme="dark"] .gp-word-fermat-prime, [data-bs-theme="dark"] .gp-line-sum-fermat-prime { background-color: #922b21; color: #fff; }
 
         [data-bs-theme="dark"] .gp-word-box.multi-color, [data-bs-theme="dark"] .gp-line-sum-multi-color {
             text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
@@ -529,6 +545,11 @@
                         <option value="palindromic">Palindromic Prime</option>
                         <option value="mersenne">Mersenne Prime</option>
                         <option value="sophie">Sophie Germain Prime</option>
+                        <option value="twin">Twin Prime</option>
+                        <option value="cousin">Cousin Prime</option>
+                        <option value="sexy">Sexy Prime</option>
+                        <option value="safe">Safe Prime</option>
+                        <option value="fermat">Fermat Prime</option>
                         <option value="semi">Semi-Prime</option>
                     </select>
                 </div>
@@ -542,6 +563,11 @@
                     <span class="badge text-dark" style="background-color: #ff99cc;">Palindromic Prime</span>
                     <span class="badge text-white" style="background-color: #ff5722;">Mersenne Prime</span>
                     <span class="badge text-white" style="background-color: #00bcd4;">Sophie Germain Prime</span>
+                    <span class="badge text-white" style="background-color: #795548;">Twin Prime</span>
+                    <span class="badge text-white" style="background-color: #607d8b;">Cousin Prime</span>
+                    <span class="badge text-white" style="background-color: #9b59b6;">Sexy Prime</span>
+                    <span class="badge text-white" style="background-color: #2e7d32;">Safe Prime</span>
+                    <span class="badge text-white" style="background-color: #c0392b;">Fermat Prime</span>
                     <span class="badge" style="background-color: #6f42c1; color:white">Semi-Prime</span>
                 </div>
             </div>
@@ -1062,6 +1088,36 @@
             if (!isPrime(num)) return false;
             return isPrime(2 * num + 1);
         }
+        function hasPrimeNeighbor(num, distance) {
+            if (!isPrime(num)) return false;
+            return (num - distance > 0 && isPrime(num - distance)) || isPrime(num + distance);
+        }
+        function isTwinPrime(num) {
+            return hasPrimeNeighbor(num, 2);
+        }
+        function isCousinPrime(num) {
+            return hasPrimeNeighbor(num, 4);
+        }
+        function isSexyPrime(num) {
+            return hasPrimeNeighbor(num, 6);
+        }
+        function isSafePrime(num) {
+            if (!isPrime(num) || num < 3) return false;
+            const half = (num - 1) / 2;
+            return Number.isInteger(half) && isPrime(half);
+        }
+        function isPowerOfTwo(value) {
+            if (!Number.isSafeInteger(value) || value < 1) return false;
+            while (value > 1) {
+                if (value % 2 !== 0) return false;
+                value /= 2;
+            }
+            return true;
+        }
+        function isFermatPrime(num) {
+            if (!isPrime(num) || num < 3 || !isPowerOfTwo(num - 1)) return false;
+            return isPowerOfTwo(Math.log2(num - 1));
+        }
         function isSemiPrime(num) {
             if (num <= 1) return false;
             let firstFactor = null;
@@ -1105,6 +1161,11 @@
             if (isPalindromicPrime(sum)) displayText += ' <span class="number-indicator palindromic" title="Palindromic Prime">✓ Palindromic</span>';
             if (isMersennePrime(sum)) displayText += ' <span class="number-indicator mersenne" title="Mersenne Prime">✓ Mersenne</span>';
             if (isSophieGermainPrime(sum)) displayText += ' <span class="number-indicator sophie" title="Sophie Germain Prime">✓ Sophie Germain</span>';
+            if (isTwinPrime(sum)) displayText += ' <span class="number-indicator twin" title="Twin Prime">✓ Twin</span>';
+            if (isCousinPrime(sum)) displayText += ' <span class="number-indicator cousin" title="Cousin Prime">✓ Cousin</span>';
+            if (isSexyPrime(sum)) displayText += ' <span class="number-indicator sexy" title="Sexy Prime">✓ Sexy</span>';
+            if (isSafePrime(sum)) displayText += ' <span class="number-indicator safe" title="Safe Prime">✓ Safe</span>';
+            if (isFermatPrime(sum)) displayText += ' <span class="number-indicator fermat" title="Fermat Prime">✓ Fermat</span>';
             if (isFibonacciNumer(sum)) displayText += ' <span class="number-indicator fibonacci" title="Fibonacci">✓ Fibonacci</span>';
             if (isLucasNumber(sum)) displayText += ' <span class="number-indicator lucas" title="Lucas">✓ Lucas</span>';
             gematriaDiv.innerHTML = displayText;
@@ -1142,6 +1203,11 @@
                     const isPal = isPalindromicPrime(wordValue);
                     const isMer = isMersennePrime(wordValue);
                     const isSG = isSophieGermainPrime(wordValue);
+                    const isTwin = isTwinPrime(wordValue);
+                    const isCousin = isCousinPrime(wordValue);
+                    const isSexy = isSexyPrime(wordValue);
+                    const isSafe = isSafePrime(wordValue);
+                    const isFermat = isFermatPrime(wordValue);
                     const isS = !isP && !isE && isSemiPrime(wordValue);
 
                     const colors = {
@@ -1152,7 +1218,12 @@
                             semi: '#6f42c1',
                             palindromic: '#ff99cc',
                             mersenne: '#ff5722',
-                            sophie: '#00bcd4'
+                            sophie: '#00bcd4',
+                            twin: '#795548',
+                            cousin: '#607d8b',
+                            sexy: '#9b59b6',
+                            safe: '#2e7d32',
+                            fermat: '#c0392b'
                         },
                         dark: {
                             prime: '#198754',
@@ -1161,7 +1232,12 @@
                             semi: '#4b2c85',
                             palindromic: '#cc0066',
                             mersenne: '#b23c17',
-                            sophie: '#008ba3'
+                            sophie: '#008ba3',
+                            twin: '#5d4037',
+                            cousin: '#455a64',
+                            sexy: '#6c3483',
+                            safe: '#1b5e20',
+                            fermat: '#922b21'
                         }
                     };
 
@@ -1175,6 +1251,11 @@
                         if (isPal) activeColors.push('palindromic');
                         if (isMer) activeColors.push('mersenne');
                         if (isSG) activeColors.push('sophie');
+                        if (isTwin) activeColors.push('twin');
+                        if (isCousin) activeColors.push('cousin');
+                        if (isSexy) activeColors.push('sexy');
+                        if (isSafe) activeColors.push('safe');
+                        if (isFermat) activeColors.push('fermat');
                         if (isS) activeColors.push('semi');
                     } else {
                         if (filter === 'prime' && isP) activeColors.push('prime');
@@ -1183,6 +1264,11 @@
                         if (filter === 'palindromic' && isPal) activeColors.push('palindromic');
                         if (filter === 'mersenne' && isMer) activeColors.push('mersenne');
                         if (filter === 'sophie' && isSG) activeColors.push('sophie');
+                        if (filter === 'twin' && isTwin) activeColors.push('twin');
+                        if (filter === 'cousin' && isCousin) activeColors.push('cousin');
+                        if (filter === 'sexy' && isSexy) activeColors.push('sexy');
+                        if (filter === 'safe' && isSafe) activeColors.push('safe');
+                        if (filter === 'fermat' && isFermat) activeColors.push('fermat');
                         if (filter === 'semi' && isS) activeColors.push('semi');
                     }
 
@@ -1197,6 +1283,11 @@
                         else if (type === 'palindromic') boxClass = 'gp-word-palindromic-prime';
                         else if (type === 'mersenne') boxClass = 'gp-word-mersenne-prime';
                         else if (type === 'sophie') boxClass = 'gp-word-sophie-germain-prime';
+                        else if (type === 'twin') boxClass = 'gp-word-twin-prime';
+                        else if (type === 'cousin') boxClass = 'gp-word-cousin-prime';
+                        else if (type === 'sexy') boxClass = 'gp-word-sexy-prime';
+                        else if (type === 'safe') boxClass = 'gp-word-safe-prime';
+                        else if (type === 'fermat') boxClass = 'gp-word-fermat-prime';
                         else if (type === 'semi') boxClass = 'gp-word-semi-prime';
                         wordBox.classList.add(boxClass);
                     } else if (activeColors.length > 1) {
@@ -1221,6 +1312,11 @@
                     if (isPal) types.push("Palindromic Prime");
                     if (isMer) types.push("Mersenne Prime");
                     if (isSG) types.push("Sophie Germain Prime");
+                    if (isTwin) types.push("Twin Prime");
+                    if (isCousin) types.push("Cousin Prime");
+                    if (isSexy) types.push("Sexy Prime");
+                    if (isSafe) types.push("Safe Prime");
+                    if (isFermat) types.push("Fermat Prime");
                     if (isS) types.push("Semi-Prime");
                     
                     if (types.length > 0) {
@@ -1239,6 +1335,11 @@
                 const isPal = isPalindromicPrime(lineSum);
                 const isMer = isMersennePrime(lineSum);
                 const isSG = isSophieGermainPrime(lineSum);
+                const isTwin = isTwinPrime(lineSum);
+                const isCousin = isCousinPrime(lineSum);
+                const isSexy = isSexyPrime(lineSum);
+                const isSafe = isSafePrime(lineSum);
+                const isFermat = isFermatPrime(lineSum);
                 const isS = !isP && !isE && isSemiPrime(lineSum);
 
                 const colors = {
@@ -1249,7 +1350,12 @@
                         semi: '#6f42c1',
                         palindromic: '#ff99cc',
                         mersenne: '#ff5722',
-                        sophie: '#00bcd4'
+                        sophie: '#00bcd4',
+                        twin: '#795548',
+                        cousin: '#607d8b',
+                        sexy: '#9b59b6',
+                        safe: '#2e7d32',
+                        fermat: '#c0392b'
                     },
                     dark: {
                         prime: '#198754',
@@ -1258,7 +1364,12 @@
                         semi: '#4b2c85',
                         palindromic: '#cc0066',
                         mersenne: '#b23c17',
-                        sophie: '#008ba3'
+                        sophie: '#008ba3',
+                        twin: '#5d4037',
+                        cousin: '#455a64',
+                        sexy: '#6c3483',
+                        safe: '#1b5e20',
+                        fermat: '#922b21'
                     }
                 };
 
@@ -1272,6 +1383,11 @@
                     if (isPal) activeColors.push('palindromic');
                     if (isMer) activeColors.push('mersenne');
                     if (isSG) activeColors.push('sophie');
+                    if (isTwin) activeColors.push('twin');
+                    if (isCousin) activeColors.push('cousin');
+                    if (isSexy) activeColors.push('sexy');
+                    if (isSafe) activeColors.push('safe');
+                    if (isFermat) activeColors.push('fermat');
                     if (isS) activeColors.push('semi');
                 } else {
                     if (filter === 'prime' && isP) activeColors.push('prime');
@@ -1280,6 +1396,11 @@
                     if (filter === 'palindromic' && isPal) activeColors.push('palindromic');
                     if (filter === 'mersenne' && isMer) activeColors.push('mersenne');
                     if (filter === 'sophie' && isSG) activeColors.push('sophie');
+                    if (filter === 'twin' && isTwin) activeColors.push('twin');
+                    if (filter === 'cousin' && isCousin) activeColors.push('cousin');
+                    if (filter === 'sexy' && isSexy) activeColors.push('sexy');
+                    if (filter === 'safe' && isSafe) activeColors.push('safe');
+                    if (filter === 'fermat' && isFermat) activeColors.push('fermat');
                     if (filter === 'semi' && isS) activeColors.push('semi');
                 }
 
@@ -1291,6 +1412,11 @@
                     else if (type === 'palindromic') sumClass = 'gp-line-sum-palindromic-prime';
                     else if (type === 'mersenne') sumClass = 'gp-line-sum-mersenne-prime';
                     else if (type === 'sophie') sumClass = 'gp-line-sum-sophie-germain-prime';
+                    else if (type === 'twin') sumClass = 'gp-line-sum-twin-prime';
+                    else if (type === 'cousin') sumClass = 'gp-line-sum-cousin-prime';
+                    else if (type === 'sexy') sumClass = 'gp-line-sum-sexy-prime';
+                    else if (type === 'safe') sumClass = 'gp-line-sum-safe-prime';
+                    else if (type === 'fermat') sumClass = 'gp-line-sum-fermat-prime';
                     else if (type === 'semi') sumClass = 'gp-line-sum-semi-prime';
                     lineSumElement.className = sumClass;
                 } else if (activeColors.length > 1) {
@@ -1315,6 +1441,11 @@
                 if (isPal) sumTypes.push("Palindromic Prime");
                 if (isMer) sumTypes.push("Mersenne Prime");
                 if (isSG) sumTypes.push("Sophie Germain Prime");
+                if (isTwin) sumTypes.push("Twin Prime");
+                if (isCousin) sumTypes.push("Cousin Prime");
+                if (isSexy) sumTypes.push("Sexy Prime");
+                if (isSafe) sumTypes.push("Safe Prime");
+                if (isFermat) sumTypes.push("Fermat Prime");
                 if (isS) sumTypes.push("Semi-Prime");
 
                 if (sumTypes.length > 0) {

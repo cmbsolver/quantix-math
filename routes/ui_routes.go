@@ -26,6 +26,12 @@ func SetupUIRoutes(app *fiber.App) {
 		})
 	})
 
+	app.Get("/sequences", func(c fiber.Ctx) error {
+		return c.Render("sequences", fiber.Map{
+			"Title": "Sequence Explorer",
+		})
+	})
+
 	app.Get("/file_to_csv", func(c fiber.Ctx) error {
 		return c.Render("file_to_csv", fiber.Map{
 			"Title": "File to CSV",

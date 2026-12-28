@@ -1,0 +1,43 @@
+<div class="container mt-4">
+    <h1>Sequence Explorer</h1>
+    <p>Explore useful number sequences for puzzles. Values are generated exactly, without rounding.</p>
+
+    <form id="sequenceForm" class="row g-3 align-items-end">
+        <div class="col-md-6">
+            <label for="sequenceType" class="form-label">Sequence</label>
+            <select id="sequenceType" class="form-select">
+                <option value="primes">Prime numbers</option>
+                <option value="fibonacci">Fibonacci numbers</option>
+                <option value="lucas">Lucas numbers</option>
+                <option value="triangular">Triangular numbers</option>
+                <option value="squares">Square numbers</option>
+                <option value="cubes">Cube numbers</option>
+                <option value="powers-of-two">Powers of two</option>
+                <option value="factorials">Factorials</option>
+                <option value="pell">Pell numbers</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="sequenceCount" class="form-label">Number of terms (1–500)</label>
+            <input id="sequenceCount" class="form-control" type="number" min="1" max="500" step="1" value="20" required>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary w-100">Generate</button>
+        </div>
+    </form>
+
+    <div id="sequenceError" class="alert alert-danger mt-3" role="alert" style="display:none;"></div>
+    <section id="sequenceResults" class="mt-4" style="display:none;">
+        <h2 id="sequenceName" class="h4"></h2>
+        <p id="sequenceDefinition" class="text-body-secondary"></p>
+        <div class="table-responsive">
+            <table class="table table-striped table-sm">
+                <thead>
+                    <tr><th scope="col">Index</th><th scope="col">Value</th></tr>
+                </thead>
+                <tbody id="sequenceTerms"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+<script src="/assets/js/sequences.js" defer></script>

@@ -45,5 +45,6 @@ go.work.sum
 /benchmarks.txt
 /test_output.txt
 /scripts/**
+!/scripts/runecalc-primes.test.cjs
 /temp/**
 /implement_oeis_single.sh

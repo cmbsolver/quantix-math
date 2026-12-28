@@ -23,6 +23,7 @@ func TestAssetsServed(t *testing.T) {
 		{"bootstrap-icons-1.13.1/bootstrap-icons.css", "text/css"},
 		{"bootstrap-5.3.8-dist/js/bootstrap.min.js", "javascript"},
 		{"js/runecalc-export.js", "javascript"},
+		{"js/sequences.js", "javascript"},
 		{"bootstrap-icons-1.13.1/fonts/bootstrap-icons.woff2", "font"},
 	}
 
