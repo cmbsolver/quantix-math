@@ -84,6 +84,9 @@ func TestDictionaryHandlersReturnEmptyResults(t *testing.T) {
 	if anagramsResponse.Count != 0 {
 		t.Fatalf("anagram count = %d, want 0", anagramsResponse.Count)
 	}
+	if anagramsResponse.Words == nil || len(anagramsResponse.Words) != 0 {
+		t.Fatalf("anagram words = %+v, want an empty array", anagramsResponse.Words)
+	}
 
 	status, headers, body := requestDictionaryEndpoint(t, app, http.MethodGet, "/dictionary/words/download?field=dict_word_length&param=4", "")
 	if status != http.StatusOK {
@@ -103,6 +106,59 @@ func TestDictionaryHandlersReturnEmptyResults(t *testing.T) {
 	}()
 	if got, err := workbook.GetCellValue("Words", "A1"); err != nil || got != "Word" {
 		t.Fatalf("Excel header A1 = %q, err = %v; want Word", got, err)
+	}
+}
+
+func TestAnagramHandlerReturnsDictionaryWordsForEachSearchType(t *testing.T) {
+	wantWord := tables.DictionaryWord{
+		DictionaryWordText:   "silent",
+		RuneglishWordText:    "TSETRUN",
+		RuneWordText:         "ᛏᛖᛊᛏ",
+		GemSum:               42,
+		DictionaryWordLength: 6,
+		RuneglishWordLength:  7,
+		RuneWordLength:       4,
+		Language:             "English",
+	}
+	prepareDictionaryTestDatabase(t, []tables.DictionaryWord{wantWord})
+	app := newDictionaryTestApp()
+
+	tests := []struct {
+		name         string
+		searchType   string
+		searchWord   string
+		matchedValue string
+	}{
+		{name: "Latin", searchType: "latin", searchWord: "listen", matchedValue: wantWord.DictionaryWordText},
+		{name: "Runeglish", searchType: "runeglish", searchWord: "TESTRUN", matchedValue: wantWord.RuneglishWordText},
+		{name: "Rune", searchType: "rune", searchWord: "ᛏᛊᛖᛏ", matchedValue: wantWord.RuneWordText},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			body := `{"word":"` + test.searchWord + `","type":"` + test.searchType + `"}`
+			status, _, responseBody := requestDictionaryEndpoint(t, app, http.MethodPost, "/dictionary/anagrams", body)
+			if status != http.StatusOK {
+				t.Fatalf("anagram status = %d, want %d; body: %s", status, http.StatusOK, responseBody)
+			}
+
+			var response AnagramResponse
+			if err := json.Unmarshal(responseBody, &response); err != nil {
+				t.Fatalf("decode anagram response: %v", err)
+			}
+			if response.Count != 1 {
+				t.Fatalf("anagram count = %d, want 1", response.Count)
+			}
+			if len(response.Anagrams) != 1 || response.Anagrams[0] != test.matchedValue {
+				t.Fatalf("anagrams = %v, want [%q]", response.Anagrams, test.matchedValue)
+			}
+			if len(response.Words) != 1 {
+				t.Fatalf("dictionary words = %d, want 1", len(response.Words))
+			}
+			if response.Words[0] != wantWord {
+				t.Errorf("dictionary word = %+v, want %+v", response.Words[0], wantWord)
+			}
+		})
 	}
 }
 

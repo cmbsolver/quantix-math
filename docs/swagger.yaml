@@ -16,6 +16,10 @@ definitions:
         type: array
       count:
         type: integer
+      words:
+        items:
+          $ref: '#/definitions/tables.DictionaryWord'
+        type: array
     type: object
   api.Base64ToCSVRequest:
     properties:

@@ -695,6 +695,12 @@ const docTemplate = `{
                 },
                 "count": {
                     "type": "integer"
+                },
+                "words": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/tables.DictionaryWord"
+                    }
                 }
             }
         },

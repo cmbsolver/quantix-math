@@ -215,8 +215,9 @@ type AnagramRequest struct {
 }
 
 type AnagramResponse struct {
-	Anagrams []string `json:"anagrams"`
-	Count    int      `json:"count"`
+	Anagrams []string                `json:"anagrams"`
+	Words    []tables.DictionaryWord `json:"words"`
+	Count    int                     `json:"count"`
 }
 
 // GetAnagramsHandler handles the anagram search request
@@ -255,7 +256,9 @@ func GetAnagramsHandler(c fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).SendString("failed to query anagrams")
 	}
 	var anagrams []string
+	words := make([]tables.DictionaryWord, 0, len(anagramWords))
 	for _, w := range anagramWords {
+		words = append(words, w)
 		switch req.Type {
 		case "runeglish":
 			anagrams = append(anagrams, w.RuneglishWordText)
@@ -268,6 +271,7 @@ func GetAnagramsHandler(c fiber.Ctx) error {
 
 	return c.JSON(AnagramResponse{
 		Anagrams: anagrams,
+		Words:    words,
 		Count:    len(anagrams),
 	})
 }

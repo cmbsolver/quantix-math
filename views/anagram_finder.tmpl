@@ -107,12 +107,13 @@
                 })
                 .then(function(data) {
                     const anagrams = data.anagrams || [];
+                    const words = data.words || [];
                     countText.textContent = data.count ?? anagrams.length;
 
-                    if (anagrams.length === 0) {
+                    if (words.length === 0) {
                         anagramsTableBody.innerHTML = '<tr><td colspan="8" class="text-center">No anagrams found.</td></tr>';
                     } else {
-                        const rowsHtml = anagrams.map(function(w) {
+                        const rowsHtml = words.map(function(w) {
                             return `
                                 <tr>
                                     ${td(w.DictionaryWordText)}
