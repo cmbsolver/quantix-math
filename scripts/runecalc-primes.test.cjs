@@ -6,6 +6,71 @@ const vm = require('node:vm');
 
 const template = fs.readFileSync(path.join(__dirname, '..', 'views', 'runecalc.tmpl'), 'utf8');
 
+class MockResultElement {
+    constructor(html = '') {
+        this.children = [];
+        this.innerHTML = html;
+    }
+
+    get innerHTML() {
+        return this.children.map(child => child.html).join('');
+    }
+
+    set innerHTML(html) {
+        this.children = [];
+        const spanPattern = /<span class="([^"]+)"[^>]*>([\s\S]*?)<\/span>/g;
+        let lastIndex = 0;
+        let match;
+        while ((match = spanPattern.exec(html)) !== null) {
+            this.addText(html.slice(lastIndex, match.index));
+            const child = {
+                type: 'span',
+                className: match[1],
+                value: match[2].replace(/<[^>]*>/g, ''),
+                html: match[0],
+                remove: () => {
+                    const index = this.children.indexOf(child);
+                    if (index !== -1) this.children.splice(index, 1);
+                },
+            };
+            this.children.push(child);
+            lastIndex = spanPattern.lastIndex;
+        }
+        this.addText(html.slice(lastIndex));
+    }
+
+    get textContent() {
+        return this.children.map(child => child.value).join('');
+    }
+
+    set textContent(value) {
+        this.children = [];
+        this.addText(String(value));
+    }
+
+    addText(value) {
+        if (value) this.children.push({ type: 'text', value, html: value });
+    }
+
+    querySelectorAll(selector) {
+        const selectors = selector.split(',').map(value => value.trim().split('.').filter(Boolean));
+        return this.children.filter(child => child.type === 'span' && selectors.some(classes =>
+            classes.every(className => child.className.split(/\s+/).includes(className))
+        ));
+    }
+
+    cloneNode() {
+        return new MockResultElement(this.innerHTML);
+    }
+
+    setSourceText(value) {
+        const source = this.children.find(child => child.type === 'text');
+        assert.ok(source, 'result should have a source-text node');
+        source.value = value;
+        source.html = value;
+    }
+}
+
 function extractFunction(name) {
     const signature = `function ${name}(`;
     const start = template.indexOf(signature);
@@ -141,11 +206,91 @@ function loadTwinPrimeTransformer() {
     const runeToValueDeclaration = template.match(/const runeToValue = \{[\s\S]*?\n        \};/);
     assert.ok(runeToValueDeclaration, 'template is missing the rune value map');
 
-    const functions = ['isPrime', 'getRuneValue', 'getTwinPrimePartner', 'getTwinPrimeRune', 'replaceNextTwinPrimeRune'];
+    const functions = ['isPrime', 'getRuneValue', 'getRuneFromValue', 'getTwinPrimePartner', 'getTwinPrimeRune', 'replaceNextTwinPrimeRune'];
     const source = [runeToValueDeclaration[0], ...functions.map(extractFunction)].join('\n');
     const context = {};
-    vm.runInNewContext(`${source}\nthis.calculator = { ${functions.join(', ')} };`, context);
+    vm.runInNewContext(`${source}\nthis.calculator = { ${functions.join(', ')}, runeToValue };`, context);
     return context.calculator;
+}
+
+function loadRuneInspector(initialText = '') {
+    const runeToValueDeclaration = template.match(/const runeToValue = \{[\s\S]*?\n        \};/);
+    const runeToLetterDeclaration = template.match(/const runeToLetter = \{[\s\S]*?\n        \};/);
+    assert.ok(runeToValueDeclaration, 'template is missing the rune value map');
+    assert.ok(runeToLetterDeclaration, 'template is missing the rune letter map');
+
+    const runesResult = new MockResultElement(initialText);
+    const direction = { value: 'lower' };
+    const inputArea = { value: '' };
+    const conversionType = { value: 'to-latin' };
+    const transformType = { value: 'atbash' };
+    const reverseNone = { checked: false };
+    const logs = [];
+    const calculations = [];
+    const functions = [
+        'isPrime',
+        'hasPrimeNeighbor',
+        'isTwinPrime',
+        'getRuneValue',
+        'getRuneFromValue',
+        'getTwinPrimePartner',
+        'isRune',
+        'getResultText',
+        'inspectTwinPrimeRunes',
+    ];
+    const source = [runeToValueDeclaration[0], runeToLetterDeclaration[0], ...functions.map(extractFunction)].join('\n');
+    const context = {
+        document: {
+            getElementById(id) {
+                if (id === 'runes-result') return runesResult;
+                if (id === 'twin-prime-direction') return direction;
+                if (id === 'input-area') return inputArea;
+                if (id === 'conversion-type') return conversionType;
+                if (id === 'transform-type') return transformType;
+                if (id === 'reverse-none') return reverseNone;
+                assert.fail(`unexpected element id ${id}`);
+            },
+        },
+        console: { log: message => logs.push(message) },
+        triggerCalculation: () => calculations.push({
+            input: inputArea.value,
+            conversionType: conversionType.value,
+            transformType: transformType.value,
+            reverseNone: reverseNone.checked,
+        }),
+    };
+    vm.runInNewContext(`${source}\nthis.calculator = { inspectTwinPrimeRunes };`, context);
+    return {
+        calculator: context.calculator,
+        logs,
+        calculations,
+        inputArea,
+        conversionType,
+        transformType,
+        reverseNone,
+        setCurrentRunes(text) {
+            runesResult.textContent = text;
+        },
+    };
+}
+
+function loadIocUpdater(runesHTML, runeglishHTML = '') {
+    const runesResult = new MockResultElement(runesHTML);
+    const runeglishResult = new MockResultElement(runeglishHTML);
+    const functions = ['getResultText', 'getAlphabet', 'calcIOC', 'updateIocTexts'];
+    const source = functions.map(extractFunction).join('\n');
+    const context = {
+        AlphabetType: { Latin: 0, Runeglish: 1, Rune: 2 },
+        document: {
+            getElementById(id) {
+                if (id === 'runes-result') return runesResult;
+                if (id === 'runeglish-result') return runeglishResult;
+                assert.fail(`unexpected element id ${id}`);
+            },
+        },
+    };
+    vm.runInNewContext(`${source}\nthis.calculator = { getResultText, updateIocTexts };`, context);
+    return { calculator: context.calculator, runesResult, runeglishResult };
 }
 
 test('rune calculator matches every Is It Prime classification', () => {
@@ -194,6 +339,19 @@ test('twin-prime rune replacement offers both partners for value 5 and preserves
     assert.equal(calculator.getTwinPrimeRune('x', 'higher'), 'x', 'non-rune characters should remain unchanged');
 });
 
+test('rune lookup from integer value resolves mapped runes and rejects unmapped values', () => {
+    const calculator = loadTwinPrimeTransformer();
+
+    for (const [rune, value] of Object.entries(calculator.runeToValue)) {
+        assert.equal(calculator.getRuneFromValue(value), rune, `${value} should resolve to ${rune}`);
+        assert.equal(calculator.getRuneValue(calculator.getRuneFromValue(value)), value, `${rune} should round-trip`);
+    }
+
+    for (const value of [0, 4, 5.5, '5', null]) {
+        assert.equal(calculator.getRuneFromValue(value), undefined, `${String(value)} should not resolve to a rune`);
+    }
+});
+
 test('twin-prime replacements advance one eligible rune at a time from left to right', () => {
     const calculator = loadTwinPrimeTransformer();
 
@@ -212,12 +370,81 @@ test('twin-prime replacements advance one eligible rune at a time from left to r
     assert.equal(finished.changed, false, 'the stepper should report when no more candidates remain');
 });
 
-test('Rune Calculator exposes the twin-prime stepper and apply controls in their own tab', () => {
+test('Rune Calculator removes twin-prime stepper controls while keeping the inspector', () => {
     assert.match(template, /id="twin-prime-tab"[^>]*data-bs-target="#twin-prime-view-tab"/);
-    assert.match(template, /id="twin-prime-next-button"/);
     assert.match(template, /id="twin-prime-direction"/);
-    assert.match(template, /id="twin-prime-apply-button"/);
-    assert.match(template, /document\.getElementById\('twin-prime-next-button'\)\.addEventListener\('click'/);
+    assert.match(template, /id="twin-prime-inspect-button"/);
+
+    for (const id of ['twin-prime-next-button', 'twin-prime-reset-button', 'twin-prime-apply-button']) {
+        assert.doesNotMatch(template, new RegExp(`id="${id}"`), `${id} should be removed`);
+        assert.doesNotMatch(template, new RegExp(`getElementById\\('${id}'\\)`), `${id} should have no event handling`);
+    }
+});
+
+test('Jingem Jangem logs rune values and non-runes', () => {
+    assert.match(template, /id="twin-prime-inspect-button"[^>]*>Jingem Jangem<\/button>/);
+    assert.match(template, /document\.getElementById\('twin-prime-inspect-button'\)\.addEventListener\('click', inspectTwinPrimeRunes\);/);
+
+    const inspector = loadRuneInspector('ᚦ•x😀');
+    inspector.calculator.inspectTwinPrimeRunes();
+
+    assert.deepEqual(inspector.logs, [
+        'ᚦ is a rune with value 5.',
+        'ᚦ is a rune with value 5.',
+    ]);
+    assert.equal(inspector.inputArea.value, 'ᚢ•x😀', 'the processed array should be joined into the input');
+    assert.deepEqual(inspector.calculations, [{
+        input: 'ᚢ•x😀',
+        conversionType: 'from-rune',
+        transformType: 'none',
+        reverseNone: true,
+    }]);
+});
+
+test('Jingem Jangem handles empty and updated twin-prime text on repeated clicks', () => {
+    const inspector = loadRuneInspector();
+
+    inspector.calculator.inspectTwinPrimeRunes();
+    assert.deepEqual(inspector.logs, [], 'empty text should not produce console output');
+    assert.deepEqual(inspector.calculations, [{
+        input: '',
+        conversionType: 'from-rune',
+        transformType: 'none',
+        reverseNone: true,
+    }], 'empty input should also be recalculated');
+
+    inspector.setCurrentRunes('ᚢ');
+    inspector.calculator.inspectTwinPrimeRunes();
+    inspector.setCurrentRunes('xᚩ');
+    inspector.calculator.inspectTwinPrimeRunes();
+
+    assert.deepEqual(inspector.logs, [
+        'ᚢ is a rune with value 3.',
+        'ᚢ is a rune with value 3.',
+        'ᚩ is a rune with value 7.',
+        'ᚩ is a rune with value 7.',
+    ]);
+    assert.deepEqual(inspector.calculations.map(calculation => calculation.input), ['', 'ᚦ', 'xᚦ']);
+    assert.equal(inspector.inputArea.value, 'xᚦ');
+});
+
+test('result text excludes IOC and reversibility annotations when IOC is rendered repeatedly', () => {
+    const updater = loadIocUpdater(
+        'ᚠᚢ<span class="ioc-text"> IOC: 0.035456</span><span class="number-indicator reversable"> ✓ Reversable</span>',
+        'fu<span class="ioc-text"> IOC: 0.037039</span>'
+    );
+
+    assert.equal(updater.calculator.getResultText(updater.runesResult), 'ᚠᚢ');
+    updater.calculator.updateIocTexts(true);
+    updater.runesResult.setSourceText('ᚠᚠᚢ');
+    updater.calculator.updateIocTexts(true);
+
+    assert.equal(updater.calculator.getResultText(updater.runesResult), 'ᚠᚠᚢ');
+    assert.equal((updater.runesResult.innerHTML.match(/IOC:/g) || []).length, 1);
+    assert.ok(updater.runesResult.innerHTML.includes('IOC: 0.833333'));
+    assert.ok(!updater.runesResult.innerHTML.includes('0.035456'));
+    assert.ok(!updater.runesResult.innerHTML.includes('IOC: 1.000000'));
+    assert.equal((updater.runeglishResult.innerHTML.match(/IOC:/g) || []).length, 1);
 });
 
 test('Fermat checks require a power-of-two exponent', () => {

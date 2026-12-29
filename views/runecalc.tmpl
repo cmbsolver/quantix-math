@@ -588,13 +588,9 @@
                     <option value="higher">Choose the higher value</option>
                 </select>
             </div>
-            <div class="d-flex flex-wrap gap-2 mb-3">
-                <button id="twin-prime-next-button" type="button" class="btn btn-primary">Replace Next Rune</button>
-                <button id="twin-prime-reset-button" type="button" class="btn btn-outline-secondary">Reset</button>
-                <button id="twin-prime-apply-button" type="button" class="btn btn-success" disabled>Apply to Input</button>
+            <div class="mb-3">
+                <button id="twin-prime-inspect-button" type="button" class="btn btn-outline-primary">Process</button>
             </div>
-            <div id="twin-prime-status" class="mb-2" role="status" aria-live="polite">Load or calculate text to begin.</div>
-            <pre id="twin-prime-result" class="p-3 border rounded text-wrap"></pre>
         </div>
 
         <!-- Totient View -->
@@ -716,63 +712,35 @@
         // Event Listeners
         document.getElementById('load-button').addEventListener('click', triggerCalculation);
         document.getElementById('prime-filter').addEventListener('change', triggerCalculation);
-        let twinPrimeSource = null;
-        let twinPrimeWorkingText = '';
-        let twinPrimeCursor = 0;
-        const twinPrimeResult = document.getElementById('twin-prime-result');
-        const twinPrimeStatus = document.getElementById('twin-prime-status');
-        const twinPrimeApplyButton = document.getElementById('twin-prime-apply-button');
-
-        function syncTwinPrimeSource() {
-            const currentRunes = document.getElementById('runes-result').textContent;
-            if (currentRunes !== twinPrimeSource) {
-                twinPrimeSource = currentRunes;
-                twinPrimeWorkingText = currentRunes;
-                twinPrimeCursor = 0;
-                twinPrimeResult.textContent = twinPrimeWorkingText;
-                twinPrimeApplyButton.disabled = true;
-            }
+        function getResultText(resultElement) {
+            const resultClone = resultElement.cloneNode(true);
+            resultClone.querySelectorAll('.ioc-text, .number-indicator.reversable').forEach(annotation => annotation.remove());
+            return resultClone.textContent;
         }
 
-        document.getElementById('twin-prime-next-button').addEventListener('click', function() {
-            syncTwinPrimeSource();
+        function inspectTwinPrimeRunes() {
+            const runeCharacters = Array.from(getResultText(document.getElementById('runes-result')));
             const direction = document.getElementById('twin-prime-direction').value;
-            const step = replaceNextTwinPrimeRune(twinPrimeWorkingText, twinPrimeCursor, direction);
-            twinPrimeWorkingText = step.text;
-            twinPrimeCursor = step.nextIndex;
-            twinPrimeResult.textContent = twinPrimeWorkingText;
-            twinPrimeApplyButton.disabled = twinPrimeWorkingText === twinPrimeSource;
+            let arrayPosition = 0;
+            runeCharacters.forEach(rune => {
+                const value = getRuneValue(rune);
+                if (isRune(rune) && value > 0) {
+                    if (isTwinPrime(value)) {
+                        runeCharacters[arrayPosition] = getRuneFromValue(getTwinPrimePartner(value, direction));
+                    }
+                }
 
-            if (step.changed) {
-                twinPrimeStatus.textContent = `Replaced ${step.originalRune} (${getRuneValue(step.originalRune)}) with ${step.replacementRune} (${getRuneValue(step.replacementRune)}).`;
-            } else {
-                twinPrimeStatus.textContent = 'No more twin-prime replacements are available. Runes without a partner remain unchanged.';
-            }
-        });
+                arrayPosition = arrayPosition + 1;
+            });
 
-        document.getElementById('twin-prime-reset-button').addEventListener('click', function() {
-            syncTwinPrimeSource();
-            twinPrimeWorkingText = twinPrimeSource;
-            twinPrimeCursor = 0;
-            twinPrimeResult.textContent = twinPrimeWorkingText;
-            twinPrimeStatus.textContent = 'Twin-prime replacements reset.';
-            twinPrimeApplyButton.disabled = true;
-        });
-
-        twinPrimeApplyButton.addEventListener('click', function() {
-            syncTwinPrimeSource();
-            if (twinPrimeWorkingText === twinPrimeSource) return;
-
-            document.getElementById('input-area').value = twinPrimeWorkingText;
+            document.getElementById('input-area').value = runeCharacters.join('');
             document.getElementById('conversion-type').value = 'from-rune';
             document.getElementById('transform-type').value = 'none';
             document.getElementById('reverse-none').checked = true;
             triggerCalculation();
-            twinPrimeSource = twinPrimeWorkingText;
-            twinPrimeCursor = Array.from(twinPrimeWorkingText).length;
-            twinPrimeStatus.textContent = 'Twin-prime replacements applied to the input.';
-            twinPrimeApplyButton.disabled = true;
-        });
+        }
+
+        document.getElementById('twin-prime-inspect-button').addEventListener('click', inspectTwinPrimeRunes);
 
         document.getElementById('export-pdf-button').addEventListener('click', async function() {
             const printWindow = window.RuneCalcPDFExport.openPrintWindow();
@@ -787,7 +755,7 @@
                 await triggerCalculation({ suppressLineErrors: true });
                 const refreshPrimeView = value => {
                     document.getElementById('prime-filter').value = value;
-                    updateGPView(document.getElementById('runes-result').textContent);
+                    updateGPView(getResultText(document.getElementById('runes-result')));
                 };
                 await window.RuneCalcPDFExport.writeReport(printWindow, document.getElementById('runecalc-container'), refreshPrimeView);
                 window.RuneCalcPDFExport.print(printWindow);
@@ -837,7 +805,7 @@
                 const row = this.closest('.result-row');
                 const contentDiv = row.querySelector('.result-content') || row.querySelector('.rune-result-content');
                 if(contentDiv) {
-                    navigator.clipboard.writeText(contentDiv.textContent)
+                    navigator.clipboard.writeText(getResultText(contentDiv))
                         .then(() => showSnackbar())
                         .catch(err => console.error('Failed to copy', err));
                 }
@@ -981,6 +949,10 @@
             return runeToValue.hasOwnProperty(rune) ? runeToValue[rune] : 0;
         }
 
+        function getRuneFromValue(value) {
+            return Object.keys(runeToValue).find(rune => runeToValue[rune] === value);
+        }
+
         function getTwinPrimePartner(value, direction) {
             if (!isPrime(value)) return null;
 
@@ -999,7 +971,7 @@
             const partner = getTwinPrimePartner(value, direction);
             if (partner === null) return rune;
 
-            return Object.keys(runeToValue).find(candidate => runeToValue[candidate] === partner) || rune;
+            return getRuneFromValue(partner) || rune;
         }
 
         function replaceNextTwinPrimeRune(text, startIndex, direction) {
@@ -1761,7 +1733,7 @@
 
         let lineCalculationVersion = 0;
         function calculateLines() {
-            const runes = document.getElementById('runes-result').textContent;
+            const runes = getResultText(document.getElementById('runes-result'));
             const requestVersion = ++lineCalculationVersion;
             const tableBody = document.getElementById('line-calc-table-body');
             if (!runes) {
@@ -1832,14 +1804,16 @@
 
         function updateIocTexts(isReversable) {
             const runesRes = document.getElementById('runes-result');
-            const iocRune = calcIOC(runesRes.textContent, AlphabetType.Rune);
-            let html = runesRes.textContent + ` <span class="ioc-text" title="IOC">IOC: ${iocRune.toFixed(6)}</span>`;
-            if(isReversable) html += ' <span class="number-indicator reversable" title="Reversable">✓ Reversable</span>';
+            const runeText = getResultText(runesRes);
+            const iocRune = calcIOC(runeText, AlphabetType.Rune);
+            let html = runeText + `<span class="ioc-text" title="IOC"> IOC: ${iocRune.toFixed(6)}</span>`;
+            if(isReversable) html += '<span class="number-indicator reversable" title="Reversable"> ✓ Reversable</span>';
             runesRes.innerHTML = html;
 
             const runeglishRes = document.getElementById('runeglish-result');
-            const iocEng = calcIOC(runeglishRes.textContent, AlphabetType.Runeglish);
-            runeglishRes.innerHTML = runeglishRes.textContent + ` <span class="ioc-text" title="IOC">IOC: ${iocEng.toFixed(6)}</span>`;
+            const runeglishText = getResultText(runeglishRes);
+            const iocEng = calcIOC(runeglishText, AlphabetType.Runeglish);
+            runeglishRes.innerHTML = runeglishText + `<span class="ioc-text" title="IOC"> IOC: ${iocEng.toFixed(6)}</span>`;
         }
 
         function reverseString(str) { return [...str].reverse().join(''); }
