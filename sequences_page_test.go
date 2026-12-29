@@ -35,7 +35,19 @@ func TestSequencesPageRendersWithNavigationAndScript(t *testing.T) {
 		t.Fatalf("read sequences page: %v", err)
 	}
 	page := string(body)
-	for _, expected := range []string{"Sequence Explorer", `href="/sequences"`, `/assets/js/sequences.js`, "Fibonacci", "Lucas", "Pell"} {
+	for _, expected := range []string{
+		"Sequence Explorer",
+		`href="/sequences"`,
+		`/assets/js/sequences.js`,
+		"Fibonacci",
+		"Lucas",
+		"Pell",
+		`id="sequenceMode"`,
+		`id="sequenceIndex"`,
+		"Zero-based (first position 0)",
+		"One-based (first position 1)",
+		"the first sequence member is position 0",
+	} {
 		if !strings.Contains(page, expected) {
 			t.Errorf("sequences page does not contain %q", expected)
 		}

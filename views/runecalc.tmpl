@@ -461,6 +461,9 @@
             <button class="nav-link" id="prime-tab" data-bs-toggle="tab" data-bs-target="#gp-view-tab" type="button" role="tab">Prime</button>
         </li>
         <li class="nav-item" role="presentation">
+            <button class="nav-link" id="twin-prime-tab" data-bs-toggle="tab" data-bs-target="#twin-prime-view-tab" type="button" role="tab">Twin Prime</button>
+        </li>
+        <li class="nav-item" role="presentation">
             <button class="nav-link" id="totient-tab" data-bs-toggle="tab" data-bs-target="#totient-view-tab" type="button" role="tab">Totient</button>
         </li>
         <li class="nav-item" role="presentation">
@@ -574,6 +577,24 @@
                     <span class="badge" style="background-color: #6f42c1; color:white">Semi-Prime</span>
                 </div>
             </div>
+        </div>
+
+        <div class="tab-pane fade" id="twin-prime-view-tab" role="tabpanel" aria-labelledby="twin-prime-tab">
+            <div class="mb-3">
+                <p>Replace runes one at a time from left to right with a rune whose value differs by 2 and is prime. Runes with no twin-prime partner stay unchanged. If both partners exist (value 5), the preference below selects 3 or 7; if only one partner exists, that partner is used.</p>
+                <label for="twin-prime-direction" class="form-label">When both twin-prime partners exist</label>
+                <select id="twin-prime-direction" class="form-select w-auto">
+                    <option value="lower">Choose the lower value</option>
+                    <option value="higher">Choose the higher value</option>
+                </select>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button id="twin-prime-next-button" type="button" class="btn btn-primary">Replace Next Rune</button>
+                <button id="twin-prime-reset-button" type="button" class="btn btn-outline-secondary">Reset</button>
+                <button id="twin-prime-apply-button" type="button" class="btn btn-success" disabled>Apply to Input</button>
+            </div>
+            <div id="twin-prime-status" class="mb-2" role="status" aria-live="polite">Load or calculate text to begin.</div>
+            <pre id="twin-prime-result" class="p-3 border rounded text-wrap"></pre>
         </div>
 
         <!-- Totient View -->
@@ -695,6 +716,64 @@
         // Event Listeners
         document.getElementById('load-button').addEventListener('click', triggerCalculation);
         document.getElementById('prime-filter').addEventListener('change', triggerCalculation);
+        let twinPrimeSource = null;
+        let twinPrimeWorkingText = '';
+        let twinPrimeCursor = 0;
+        const twinPrimeResult = document.getElementById('twin-prime-result');
+        const twinPrimeStatus = document.getElementById('twin-prime-status');
+        const twinPrimeApplyButton = document.getElementById('twin-prime-apply-button');
+
+        function syncTwinPrimeSource() {
+            const currentRunes = document.getElementById('runes-result').textContent;
+            if (currentRunes !== twinPrimeSource) {
+                twinPrimeSource = currentRunes;
+                twinPrimeWorkingText = currentRunes;
+                twinPrimeCursor = 0;
+                twinPrimeResult.textContent = twinPrimeWorkingText;
+                twinPrimeApplyButton.disabled = true;
+            }
+        }
+
+        document.getElementById('twin-prime-next-button').addEventListener('click', function() {
+            syncTwinPrimeSource();
+            const direction = document.getElementById('twin-prime-direction').value;
+            const step = replaceNextTwinPrimeRune(twinPrimeWorkingText, twinPrimeCursor, direction);
+            twinPrimeWorkingText = step.text;
+            twinPrimeCursor = step.nextIndex;
+            twinPrimeResult.textContent = twinPrimeWorkingText;
+            twinPrimeApplyButton.disabled = twinPrimeWorkingText === twinPrimeSource;
+
+            if (step.changed) {
+                twinPrimeStatus.textContent = `Replaced ${step.originalRune} (${getRuneValue(step.originalRune)}) with ${step.replacementRune} (${getRuneValue(step.replacementRune)}).`;
+            } else {
+                twinPrimeStatus.textContent = 'No more twin-prime replacements are available. Runes without a partner remain unchanged.';
+            }
+        });
+
+        document.getElementById('twin-prime-reset-button').addEventListener('click', function() {
+            syncTwinPrimeSource();
+            twinPrimeWorkingText = twinPrimeSource;
+            twinPrimeCursor = 0;
+            twinPrimeResult.textContent = twinPrimeWorkingText;
+            twinPrimeStatus.textContent = 'Twin-prime replacements reset.';
+            twinPrimeApplyButton.disabled = true;
+        });
+
+        twinPrimeApplyButton.addEventListener('click', function() {
+            syncTwinPrimeSource();
+            if (twinPrimeWorkingText === twinPrimeSource) return;
+
+            document.getElementById('input-area').value = twinPrimeWorkingText;
+            document.getElementById('conversion-type').value = 'from-rune';
+            document.getElementById('transform-type').value = 'none';
+            document.getElementById('reverse-none').checked = true;
+            triggerCalculation();
+            twinPrimeSource = twinPrimeWorkingText;
+            twinPrimeCursor = Array.from(twinPrimeWorkingText).length;
+            twinPrimeStatus.textContent = 'Twin-prime replacements applied to the input.';
+            twinPrimeApplyButton.disabled = true;
+        });
+
         document.getElementById('export-pdf-button').addEventListener('click', async function() {
             const printWindow = window.RuneCalcPDFExport.openPrintWindow();
             if (!printWindow) {
@@ -900,6 +979,49 @@
 
         function getRuneValue(rune) {
             return runeToValue.hasOwnProperty(rune) ? runeToValue[rune] : 0;
+        }
+
+        function getTwinPrimePartner(value, direction) {
+            if (!isPrime(value)) return null;
+
+            const lower = value - 2;
+            const higher = value + 2;
+            const hasLower = isPrime(lower);
+            const hasHigher = isPrime(higher);
+            if (hasLower && hasHigher) return direction === 'lower' ? lower : higher;
+            if (hasLower) return lower;
+            if (hasHigher) return higher;
+            return null;
+        }
+
+        function getTwinPrimeRune(rune, direction) {
+            const value = getRuneValue(rune);
+            const partner = getTwinPrimePartner(value, direction);
+            if (partner === null) return rune;
+
+            return Object.keys(runeToValue).find(candidate => runeToValue[candidate] === partner) || rune;
+        }
+
+        function replaceNextTwinPrimeRune(text, startIndex, direction) {
+            const runes = Array.from(text);
+            const firstIndex = Number.isInteger(startIndex) ? Math.max(startIndex, 0) : 0;
+
+            for (let index = firstIndex; index < runes.length; index++) {
+                const originalRune = runes[index];
+                const replacementRune = getTwinPrimeRune(originalRune, direction);
+                if (replacementRune !== originalRune) {
+                    runes[index] = replacementRune;
+                    return {
+                        text: runes.join(''),
+                        nextIndex: index + 1,
+                        changed: true,
+                        originalRune,
+                        replacementRune
+                    };
+                }
+            }
+
+            return { text: runes.join(''), nextIndex: runes.length, changed: false };
         }
 
         const letterToRune = {

@@ -137,6 +137,17 @@ function loadCalculator({ filter = 'all', value = 13, theme = 'light' } = {}) {
     return { calculator: context.calculator, container };
 }
 
+function loadTwinPrimeTransformer() {
+    const runeToValueDeclaration = template.match(/const runeToValue = \{[\s\S]*?\n        \};/);
+    assert.ok(runeToValueDeclaration, 'template is missing the rune value map');
+
+    const functions = ['isPrime', 'getRuneValue', 'getTwinPrimePartner', 'getTwinPrimeRune', 'replaceNextTwinPrimeRune'];
+    const source = [runeToValueDeclaration[0], ...functions.map(extractFunction)].join('\n');
+    const context = {};
+    vm.runInNewContext(`${source}\nthis.calculator = { ${functions.join(', ')} };`, context);
+    return context.calculator;
+}
+
 test('rune calculator matches every Is It Prime classification', () => {
     const { calculator } = loadCalculator();
     const cases = [
@@ -170,6 +181,43 @@ test('neighbor classifications check both directions and ignore nonpositive neig
     assert.equal(calculator.isSexyPrime(7), true, '7 should match its prime neighbor 13');
     assert.equal(calculator.isTwinPrime(2), false, '0 and 4 are not prime neighbors of 2');
     assert.equal(calculator.isCousinPrime(5), false, '1 and 9 are not prime neighbors of 5');
+});
+
+test('twin-prime rune replacement offers both partners for value 5 and preserves nonmatches', () => {
+    const calculator = loadTwinPrimeTransformer();
+
+    assert.equal(calculator.getTwinPrimeRune('ᚦ', 'lower'), 'ᚢ', 'value 5 should map to value 3 when lower is selected');
+    assert.equal(calculator.getTwinPrimeRune('ᚦ', 'higher'), 'ᚩ', 'value 5 should map to value 7 when higher is selected');
+    assert.equal(calculator.getTwinPrimeRune('ᚢ', 'lower'), 'ᚦ', 'value 3 should use its only twin-prime partner, 5');
+    assert.equal(calculator.getTwinPrimeRune('ᚩ', 'higher'), 'ᚦ', 'value 7 should use its only twin-prime partner, 5');
+    assert.equal(calculator.getTwinPrimeRune('ᚠ', 'higher'), 'ᚠ', 'value 2 has no twin-prime partner');
+    assert.equal(calculator.getTwinPrimeRune('x', 'higher'), 'x', 'non-rune characters should remain unchanged');
+});
+
+test('twin-prime replacements advance one eligible rune at a time from left to right', () => {
+    const calculator = loadTwinPrimeTransformer();
+
+    const first = calculator.replaceNextTwinPrimeRune('ᚠᚦᚢ', 0, 'higher');
+    assert.equal(first.text, 'ᚠᚩᚢ', 'the nonmatching first rune should stay unchanged and value 5 should become 7');
+    assert.equal(first.nextIndex, 2);
+    assert.equal(first.changed, true);
+
+    const second = calculator.replaceNextTwinPrimeRune(first.text, first.nextIndex, 'higher');
+    assert.equal(second.text, 'ᚠᚩᚦ', 'the next rune should be replaced on the next step');
+    assert.equal(second.nextIndex, 3);
+    assert.equal(second.changed, true);
+
+    const finished = calculator.replaceNextTwinPrimeRune(second.text, second.nextIndex, 'higher');
+    assert.equal(finished.text, second.text);
+    assert.equal(finished.changed, false, 'the stepper should report when no more candidates remain');
+});
+
+test('Rune Calculator exposes the twin-prime stepper and apply controls in their own tab', () => {
+    assert.match(template, /id="twin-prime-tab"[^>]*data-bs-target="#twin-prime-view-tab"/);
+    assert.match(template, /id="twin-prime-next-button"/);
+    assert.match(template, /id="twin-prime-direction"/);
+    assert.match(template, /id="twin-prime-apply-button"/);
+    assert.match(template, /document\.getElementById\('twin-prime-next-button'\)\.addEventListener\('click'/);
 });
 
 test('Fermat checks require a power-of-two exponent', () => {

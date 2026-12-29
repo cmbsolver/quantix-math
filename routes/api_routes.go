@@ -9,6 +9,7 @@ import (
 func RegisterAPIRoutes(app *fiber.App) {
 	apiGroup := app.Group("/api")
 	apiGroup.Post("/prime", api.GetIsItPrimeHandler)
+	apiGroup.Get("/sequences", api.GetSequenceHandler)
 
 	// Dictionary routes
 	apiGroup.Post("/dictionary/words", api.GetDictionaryWordsByParamHandler)
