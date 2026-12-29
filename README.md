@@ -45,8 +45,6 @@ QUANTIX_DATA_DIR=/mnt/nvme/quantix-data APP_PORT=3301 APP_IMAGE=quay.io/cmbsolve
 
 Other useful settings are `APP_CONTAINER_NAME` (default `quantix-duckdb-app`), `APP_BIND_ADDRESS` (default `0.0.0.0`), and `QUANTIX_DATA_VOLUME` (default `quantix-duckdb-data`). The database file is `/data/quantix.duckdb` inside the container.
 
-The script does not remove existing containers, pods, volumes, or data. It stops with an error if its target app container name already exists; verify the target and manage it manually before retrying. It does not import data from previous SQLite or IRIS databases. Back up any old data and plan a separate migration before switching production traffic.
-
-The `scripts/iris` provisioning and lifecycle scripts have been removed. Any old IRIS containers, pods, database files, and the local ignored `dev.settings.env` file are left untouched by this code change; handle those separately if you no longer need them.
+The script does not remove existing containers, pods, volumes, or data. It stops with an error if its target app container name already exists; verify the target and manage it manually before retrying.
 
 ---
