@@ -101,7 +101,7 @@ func TestAssetsServed(t *testing.T) {
 	})
 
 	t.Run("layout references root favicon", func(t *testing.T) {
-		layout, err := os.ReadFile("views/layouts/main.tmpl")
+		layout, err := os.ReadFile("views/layouts/main.templ")
 		if err != nil {
 			t.Fatalf("read main layout: %v", err)
 		}

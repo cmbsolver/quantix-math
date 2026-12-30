@@ -41,7 +41,7 @@ func main() {
 	}
 
 	// Initialize standard Go html template engine
-	engine := html.New("./views", ".tmpl")
+	engine := html.New("./views", ".templ")
 
 	// Pass the engine to the Fiber app
 	app := fiber.New(fiber.Config{

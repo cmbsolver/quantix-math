@@ -15,7 +15,7 @@ import (
 
 func TestGematriaPrimusPageAndRuneCalculatorPopup(t *testing.T) {
 	app := fiber.New(fiber.Config{
-		Views:       html.New("./views", ".tmpl"),
+		Views:       html.New("./views", ".templ"),
 		ViewsLayout: "layouts/main",
 	})
 	registerAssets(app)

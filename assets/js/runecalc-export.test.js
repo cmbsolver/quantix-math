@@ -7,7 +7,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const exportScript = fs.readFileSync(path.join(__dirname, 'runecalc-export.js'), 'utf8');
-const template = fs.readFileSync(path.join(__dirname, '../../views/runecalc.tmpl'), 'utf8');
+const template = fs.readFileSync(path.join(__dirname, '../../views/runecalc.templ'), 'utf8');
 const context = { window: {} };
 vm.runInNewContext(exportScript, context);
 

@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const template = fs.readFileSync(path.join(__dirname, '..', 'views', 'runecalc.tmpl'), 'utf8');
+const template = fs.readFileSync(path.join(__dirname, '..', 'views', 'runecalc.templ'), 'utf8');
 
 class MockResultElement {
     constructor(html = '') {
