@@ -19,7 +19,13 @@
                     <ul id="primeTypesList" class="list-group list-group-flush"></ul>
                 </div>
                 <p class="card-text" id="twinPrimePartners" style="display:none;"></p>
+                <p class="card-text" id="cousinPrimePartners" style="display:none;"></p>
                 <p class="card-text" id="sexyPrimePartners" style="display:none;"></p>
+                <p class="card-text" id="emirpPrimePartners" style="display:none;"></p>
+                <p class="card-text" id="circularPrimePartners" style="display:none;"></p>
+                <p class="card-text" id="sophieGermainPrimePartners" style="display:none;"></p>
+                <p class="card-text" id="safePrimePartners" style="display:none;"></p>
+                <p class="card-text text-muted" id="unpairedPrimeTypes" style="display:none;">Prime, Palindromic Prime, Mersenne Prime, and Fermat Prime classifications do not have a standard partner relationship.</p>
                 <p class="card-text fs-4" id="semiprimeText" style="display:none;"></p>
             </div>
         </div>
@@ -37,7 +43,13 @@
         const primeTypesContainer = document.getElementById('primeTypesContainer');
         const primeTypesList = document.getElementById('primeTypesList');
         const twinPrimePartners = document.getElementById('twinPrimePartners');
+        const cousinPrimePartners = document.getElementById('cousinPrimePartners');
         const sexyPrimePartners = document.getElementById('sexyPrimePartners');
+        const emirpPrimePartners = document.getElementById('emirpPrimePartners');
+        const circularPrimePartners = document.getElementById('circularPrimePartners');
+        const sophieGermainPrimePartners = document.getElementById('sophieGermainPrimePartners');
+        const safePrimePartners = document.getElementById('safePrimePartners');
+        const unpairedPrimeTypes = document.getElementById('unpairedPrimeTypes');
         const semiprimeText = document.getElementById('semiprimeText');
 
         form.addEventListener('submit', function(e) {
@@ -53,7 +65,13 @@
             primeTypesContainer.style.display = 'none';
             primeTypesList.replaceChildren();
             twinPrimePartners.style.display = 'none';
+            cousinPrimePartners.style.display = 'none';
             sexyPrimePartners.style.display = 'none';
+            emirpPrimePartners.style.display = 'none';
+            circularPrimePartners.style.display = 'none';
+            sophieGermainPrimePartners.style.display = 'none';
+            safePrimePartners.style.display = 'none';
+            unpairedPrimeTypes.style.display = 'none';
             semiprimeText.style.display = 'none';
 
             const number = document.getElementById('numberToCheck').value;
@@ -85,17 +103,14 @@
                         if (primeTypesList.childElementCount > 0) {
                             primeTypesContainer.style.display = 'block';
                         }
-                        const twinValues = data.twinPrimePartners || [];
-                        twinPrimePartners.textContent = twinValues.length > 0
-                            ? 'Twin prime partner(s) at ±2: ' + twinValues.join(', ')
-                            : 'No twin prime partner found at ±2.';
-                        twinPrimePartners.style.display = 'block';
-
-                        const sexyValues = data.sexyPrimePartners || [];
-                        sexyPrimePartners.textContent = sexyValues.length > 0
-                            ? 'Sexy prime partner(s) at ±6: ' + sexyValues.join(', ')
-                            : 'No sexy prime partner found at ±6.';
-                        sexyPrimePartners.style.display = 'block';
+                        showPrimePartners(twinPrimePartners, data.twinPrimePartners, 'Twin prime partner(s) at ±2: ', 'No twin prime partner found at ±2.');
+                        showPrimePartners(cousinPrimePartners, data.cousinPrimePartners, 'Cousin prime partner(s) at ±4: ', 'No cousin prime partner found at ±4.');
+                        showPrimePartners(sexyPrimePartners, data.sexyPrimePartners, 'Sexy prime partner(s) at ±6: ', 'No sexy prime partner found at ±6.');
+                        showPrimePartners(emirpPrimePartners, data.emirpPrimePartners, 'Emirp partner(s) by digit reversal: ', 'No emirp partner found by digit reversal.');
+                        showPrimePartners(circularPrimePartners, data.circularPrimePartners, 'Circular prime partner(s) by distinct rotation: ', 'No circular prime partner found among distinct rotations.');
+                        showPrimePartners(sophieGermainPrimePartners, data.sophieGermainPrimePartners, 'Sophie Germain partner(s) (2p + 1): ', 'No Sophie Germain partner found at 2p + 1.');
+                        showPrimePartners(safePrimePartners, data.safePrimePartners, 'Safe prime partner(s) ((p - 1) / 2): ', 'No safe prime partner found at (p - 1) / 2.');
+                        unpairedPrimeTypes.style.display = 'block';
                     } else {
                         resultText.innerHTML = '<span class="text-warning"><i class="bi bi-x-circle-fill"></i> No, it is not prime.</span>';
                     }
@@ -116,5 +131,11 @@
                     submitBtn.textContent = originalBtnText;
                 });
         });
+
+        function showPrimePartners(element, values, label, emptyMessage) {
+            const partners = values || [];
+            element.textContent = partners.length > 0 ? label + partners.join(', ') : emptyMessage;
+            element.style.display = 'block';
+        }
     });
 </script>
