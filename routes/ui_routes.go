@@ -32,6 +32,18 @@ func SetupUIRoutes(app *fiber.App) {
 		})
 	})
 
+	app.Get("/documents", func(c fiber.Ctx) error {
+		return c.Render("documents", fiber.Map{
+			"Title": "Document Importer",
+		})
+	})
+
+	app.Get("/document-reports", func(c fiber.Ctx) error {
+		return c.Render("document_reports", fiber.Map{
+			"Title": "Document Reports",
+		})
+	})
+
 	app.Get("/gematria-primus", func(c fiber.Ctx) error {
 		return c.Render("gematria_primus", fiber.Map{
 			"Title": "Gematria Primus",

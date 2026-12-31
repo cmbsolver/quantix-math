@@ -2,11 +2,12 @@ package routes
 
 import (
 	"quantix-math/api"
+	"quantix-math/pkg/documents"
 
 	"github.com/gofiber/fiber/v3"
 )
 
-func RegisterAPIRoutes(app *fiber.App) {
+func RegisterAPIRoutes(app *fiber.App, documentService *documents.Service) {
 	apiGroup := app.Group("/api")
 	apiGroup.Post("/prime", api.GetIsItPrimeHandler)
 	apiGroup.Get("/sequences", api.GetSequenceHandler)
@@ -36,4 +37,6 @@ func RegisterAPIRoutes(app *fiber.App) {
 	// Cipher analysis routes
 	apiGroup.Post("/cipher/analyze", api.CipherAnalyzeHandler)
 	apiGroup.Post("/cipher/matsui", api.MatsuiAnalyzeHandler)
+
+	api.RegisterDocumentRoutes(apiGroup, documentService)
 }

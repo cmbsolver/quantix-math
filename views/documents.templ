@@ -1,0 +1,238 @@
+<div class="container-fluid">
+    <h1 class="h3 mb-3">Document Importer</h1>
+    <p class="text-body-secondary">Upload a ZIP, tar.gz, or tgz archive containing text files. Text is detected from file contents, not extensions, so nested folders and files without a .txt or .html suffix are supported. Each archive runs in the background, and its status is saved so you can leave this page and return later.</p>
+    <p><a class="btn btn-sm btn-outline-primary" href="/document-reports">View document reports</a></p>
+
+    <form id="documentUploadForm" class="card card-body mb-4" enctype="multipart/form-data">
+        <label for="archiveFile" class="form-label">Archive file</label>
+        <div class="input-group">
+            <input id="archiveFile" name="archive" class="form-control" type="file" accept=".zip,.tar.gz,.tgz" required>
+            <button id="uploadButton" class="btn btn-primary" type="submit">Upload and process</button>
+        </div>
+        <div class="form-text">There is no application size limit; imports temporarily use disk space while processing. Non-text files (including invalid UTF-8 and binary content) are skipped; unsafe paths and unsupported archive entries are rejected.</div>
+        <div id="uploadMessage" class="mt-2" role="status"></div>
+    </form>
+
+    <section class="mb-4" aria-labelledby="importsHeading">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 id="importsHeading" class="h5 mb-0">Import history</h2>
+            <button id="resetDocumentTablesButton" class="btn btn-sm btn-outline-danger" type="button">Reset document tables</button>
+        </div>
+        <p class="small text-body-secondary">Reset removes document-import data, then checkpoints DuckDB to reclaim unused database space. Other application tables are left untouched.</p>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+                <thead><tr><th>Archive</th><th>Status</th><th>Documents</th><th>Created</th><th></th></tr></thead>
+                <tbody id="importsTableBody"><tr><td colspan="5" class="text-body-secondary">Loading imports…</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="jobPanel" class="d-none" aria-live="polite">
+        <h2 class="h5">Selected import <span id="selectedFilename" class="text-body-secondary"></span></h2>
+        <div class="d-flex justify-content-between mb-1">
+            <span id="jobStatus">Waiting for updates…</span>
+            <span id="jobProgressText">0 / 0 documents</span>
+        </div>
+        <div class="progress mb-3" role="progressbar" aria-label="Import progress">
+            <div id="jobProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+        </div>
+        <div id="jobError" class="alert alert-danger d-none" role="alert"></div>
+        <div class="row g-2 mb-4">
+            <div class="col-md-4"><div class="card card-body"><strong>Original A–Z total</strong><span id="originalTotal">0</span></div></div>
+            <div class="col-md-4"><div class="card card-body"><strong>Runeglish A–Z total</strong><span id="runeglishTotal">0</span></div></div>
+            <div class="col-md-4"><div class="card card-body"><strong>Rune symbol total</strong><span id="runeTotal">0</span></div></div>
+        </div>
+
+        <h3 class="h6">Documents</h3>
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-hover align-middle">
+                <thead><tr><th>Archive path</th><th>Original A–Z count</th><th></th></tr></thead>
+                <tbody id="documentsTableBody"><tr><td colspan="3" class="text-body-secondary">No documents committed yet.</td></tr></tbody>
+            </table>
+        </div>
+
+        <div id="documentDetails" class="d-none">
+            <h3 id="documentTitle" class="h6"></h3>
+            <div class="row g-3">
+                <div class="col-lg-4"><h4 class="h6">Original</h4><pre id="originalText" class="border rounded p-2 overflow-auto" style="max-height: 24rem"></pre><pre id="originalCounts" class="small border rounded p-2 overflow-auto"></pre></div>
+                <div class="col-lg-4"><h4 class="h6">Runeglish</h4><pre id="runeglishText" class="border rounded p-2 overflow-auto" style="max-height: 24rem"></pre><pre id="runeglishCounts" class="small border rounded p-2 overflow-auto"></pre></div>
+                <div class="col-lg-4"><h4 class="h6">Runes</h4><pre id="runeText" class="border rounded p-2 overflow-auto" style="max-height: 24rem"></pre><pre id="runeCounts" class="small border rounded p-2 overflow-auto"></pre></div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+(() => {
+    const form = document.getElementById('documentUploadForm');
+    const uploadButton = document.getElementById('uploadButton');
+    const uploadMessage = document.getElementById('uploadMessage');
+    const resetButton = document.getElementById('resetDocumentTablesButton');
+    const importsBody = document.getElementById('importsTableBody');
+    const documentsBody = document.getElementById('documentsTableBody');
+    const jobPanel = document.getElementById('jobPanel');
+    const detailsPanel = document.getElementById('documentDetails');
+    let selectedJobId = null;
+
+    async function fetchJSON(url, options) {
+        const response = await fetch(url, options);
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+        return payload;
+    }
+
+    function showJob(job) {
+        if (selectedJobId !== job.id) detailsPanel.classList.add('d-none');
+        selectedJobId = job.id;
+        jobPanel.classList.remove('d-none');
+        document.getElementById('selectedFilename').textContent = `— ${job.filename}`;
+        document.getElementById('jobStatus').textContent = job.status;
+        document.getElementById('jobProgressText').textContent = `${job.processedDocuments} / ${job.totalDocuments} documents`;
+        const percent = job.totalDocuments > 0 ? Math.min(100, Math.round(job.processedDocuments * 100 / job.totalDocuments)) : 0;
+        document.getElementById('jobProgressBar').style.width = `${percent}%`;
+        document.getElementById('jobProgressBar').setAttribute('aria-valuenow', String(percent));
+        document.getElementById('jobProgressBar').classList.toggle('progress-bar-animated', job.status === 'queued' || job.status === 'processing');
+        document.getElementById('originalTotal').textContent = job.totalOriginalAlpha;
+        document.getElementById('runeglishTotal').textContent = job.totalRuneglishAlpha;
+        document.getElementById('runeTotal').textContent = job.totalRuneSymbols;
+        const error = document.getElementById('jobError');
+        error.textContent = job.error || '';
+        error.classList.toggle('d-none', !job.error);
+    }
+
+    async function showDocument(id, relativePath) {
+        try {
+            const detail = await fetchJSON(`/api/documents/${id}`);
+            document.getElementById('documentTitle').textContent = relativePath;
+            document.getElementById('originalText').textContent = detail.original.text;
+            document.getElementById('runeglishText').textContent = detail.runeglish.text;
+            document.getElementById('runeText').textContent = detail.rune.text;
+            document.getElementById('originalCounts').textContent = `A–Z counts: ${JSON.stringify(detail.originalCounts, null, 2)}`;
+            document.getElementById('runeglishCounts').textContent = `A–Z counts: ${JSON.stringify(detail.runeglishCounts, null, 2)}`;
+            document.getElementById('runeCounts').textContent = `Rune counts: ${JSON.stringify(detail.runeCounts, null, 2)}`;
+            detailsPanel.classList.remove('d-none');
+        } catch (error) {
+            uploadMessage.className = 'text-danger mt-2';
+            uploadMessage.textContent = error.message;
+        }
+    }
+
+    async function refreshDocuments() {
+        if (!selectedJobId) return;
+        const items = await fetchJSON(`/api/documents/imports/${selectedJobId}/documents`);
+        documentsBody.replaceChildren();
+        if (items.length === 0) {
+            const row = documentsBody.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 3;
+            cell.className = 'text-body-secondary';
+            cell.textContent = 'No documents committed yet.';
+            return;
+        }
+        for (const item of items) {
+            const row = documentsBody.insertRow();
+            row.insertCell().textContent = item.relativePath;
+            row.insertCell().textContent = item.alphaCount;
+            const action = row.insertCell();
+            const button = window.document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-sm btn-outline-primary';
+            button.textContent = 'View';
+            button.addEventListener('click', () => showDocument(item.id, item.relativePath));
+            action.append(button);
+        }
+    }
+
+    async function refreshSelected() {
+        if (!selectedJobId) return;
+        try {
+            const job = await fetchJSON(`/api/documents/imports/${selectedJobId}`);
+            showJob(job);
+            await refreshDocuments();
+        } catch (error) {
+            document.getElementById('jobStatus').textContent = error.message;
+        }
+    }
+
+    async function refreshHistory() {
+        const jobs = await fetchJSON('/api/documents/imports');
+        importsBody.replaceChildren();
+        if (jobs.length === 0) {
+            const row = importsBody.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 5;
+            cell.className = 'text-body-secondary';
+            cell.textContent = 'No imports yet.';
+            return;
+        }
+        for (const job of jobs) {
+            const row = importsBody.insertRow();
+            row.insertCell().textContent = job.filename;
+            row.insertCell().textContent = job.status;
+            row.insertCell().textContent = `${job.processedDocuments} / ${job.totalDocuments}`;
+            row.insertCell().textContent = new Date(job.createdAt).toLocaleString();
+            const action = row.insertCell();
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-sm btn-outline-secondary';
+            button.textContent = 'View';
+            button.addEventListener('click', () => {
+                showJob(job);
+                refreshSelected();
+            });
+            action.append(button);
+        }
+        if (!selectedJobId) showJob(jobs[0]);
+    }
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        uploadButton.disabled = true;
+        uploadMessage.className = 'text-body-secondary mt-2';
+        uploadMessage.textContent = 'Uploading archive…';
+        try {
+            const job = await fetchJSON('/api/documents/imports', {method: 'POST', body: new FormData(form)});
+            uploadMessage.className = 'text-success mt-2';
+            uploadMessage.textContent = `Import #${job.id} queued. Processing will continue if you leave this page.`;
+            showJob(job);
+            form.reset();
+            await refreshHistory();
+            await refreshSelected();
+        } catch (error) {
+            uploadMessage.className = 'text-danger mt-2';
+            uploadMessage.textContent = error.message;
+        } finally {
+            uploadButton.disabled = false;
+        }
+    });
+
+    resetButton.addEventListener('click', async () => {
+        if (!window.confirm('Reset all document imports, documents, conversions, and counts? This cannot be undone.')) return;
+        resetButton.disabled = true;
+        uploadMessage.className = 'text-body-secondary mt-2';
+        uploadMessage.textContent = 'Resetting document tables…';
+        try {
+            await fetchJSON('/api/documents', {method: 'DELETE'});
+            selectedJobId = null;
+            jobPanel.classList.add('d-none');
+            detailsPanel.classList.add('d-none');
+            uploadMessage.className = 'text-success mt-2';
+            uploadMessage.textContent = 'Document tables were reset and database space reclaimed. Reloading…';
+            window.setTimeout(() => window.location.reload(), 500);
+        } catch (error) {
+            uploadMessage.className = 'text-danger mt-2';
+            uploadMessage.textContent = error.message;
+        } finally {
+            resetButton.disabled = false;
+        }
+    });
+
+    refreshHistory().catch(error => {
+        importsBody.textContent = error.message;
+    });
+    window.setInterval(() => {
+        refreshHistory().catch(() => {});
+        refreshSelected();
+    }, 1500);
+})();
+</script>

@@ -31,17 +31,20 @@ func InitConnection() (*gorm.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error loading config: %w", err)
 	}
+	return OpenConnection(cfg.DBPath)
+}
 
-	if cfg.DBPath == "" {
+func OpenConnection(dbPath string) (*gorm.DB, error) {
+	if dbPath == "" {
 		return nil, fmt.Errorf("database path is empty; set QUANTIX_DB_PATH or db_path in settings/appsettings.json")
 	}
-	if cfg.DBPath != ":memory:" {
-		if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0755); err != nil {
+	if dbPath != ":memory:" {
+		if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
 			return nil, fmt.Errorf("create database directory: %w", err)
 		}
 	}
 
-	db, err := gorm.Open(duckdb.Open(cfg.DBPath), &gorm.Config{})
+	db, err := gorm.Open(duckdb.Open(dbPath), &gorm.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("open DuckDB database: %w", err)
 	}

@@ -19,6 +19,7 @@ import (
 	"log"
 	_ "quantix-math/docs"
 	"quantix-math/pkg/db"
+	"quantix-math/pkg/documents"
 	"quantix-math/pkg/utility/loader"
 	"quantix-math/routes" // Import the new routes package
 
@@ -39,20 +40,36 @@ func main() {
 	if err := loader.LoadWords(); err != nil {
 		log.Fatalf("Dictionary loading failed: %v", err)
 	}
+	documentDB, err := db.InitConnection()
+	if err != nil {
+		log.Fatalf("Document database initialization failed: %v", err)
+	}
+	documentService, err := documents.NewService(documentDB)
+	if err != nil {
+		_ = db.CloseConnection(documentDB)
+		log.Fatalf("Document service initialization failed: %v", err)
+	}
+	defer func() {
+		if err := db.CloseConnection(documentDB); err != nil {
+			log.Printf("Document database close failed: %v", err)
+		}
+	}()
 
 	// Initialize standard Go html template engine
 	engine := html.New("./views", ".templ")
 
 	// Pass the engine to the Fiber app
 	app := fiber.New(fiber.Config{
-		Views:       engine,
-		ViewsLayout: "layouts/main",
+		Views:                        engine,
+		ViewsLayout:                  "layouts/main",
+		StreamRequestBody:            true,
+		DisablePreParseMultipartForm: true,
 	})
 
 	// Setup Routes
 	registerAssets(app)
 	registerSwagger(app)
-	routes.RegisterAPIRoutes(app)
+	routes.RegisterAPIRoutes(app, documentService)
 	routes.SetupUIRoutes(app)
 
 	listenErr := app.Listen(":3301")

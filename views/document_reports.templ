@@ -1,0 +1,161 @@
+<div class="container-fluid">
+    <h1 class="h3 mb-3">Document Reports</h1>
+    <p class="text-body-secondary">Compare character statistics across all imported documents or inspect one document. Length and frequencies use only the selected representation's counted characters.</p>
+
+    <form id="documentReportForm" class="card card-body mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label for="reportRepresentation" class="form-label">Representation</label>
+                <select id="reportRepresentation" class="form-select">
+                    <option value="english">English</option>
+                    <option value="runeglish">Runeglish</option>
+                    <option value="runes">Runes</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="reportDocument" class="form-label">Document</label>
+                <select id="reportDocument" class="form-select">
+                    <option value="">All documents</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="reportMinLength" class="form-label">Minimum length</label>
+                <input id="reportMinLength" class="form-control" type="number" min="0" step="1" placeholder="No minimum">
+            </div>
+            <div class="col-md-2">
+                <label for="reportMaxLength" class="form-label">Maximum length</label>
+                <input id="reportMaxLength" class="form-control" type="number" min="0" step="1" placeholder="No maximum">
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" type="submit">Generate report</button>
+            </div>
+        </div>
+    </form>
+
+    <div id="reportError" class="alert alert-danger d-none" role="alert"></div>
+    <section id="reportResults" aria-live="polite">
+        <h2 class="h5">Summary</h2>
+        <div class="row g-3 mb-4">
+            <div class="col-md-4"><div class="card card-body"><strong>Documents</strong><span id="reportDocumentCount">0</span></div></div>
+            <div class="col-md-4"><div class="card card-body"><strong>Total counted characters</strong><span id="reportTotalLength">0</span></div></div>
+            <div class="col-md-4"><div class="card card-body"><strong>Average length</strong><span id="reportAverageLength">0</span></div></div>
+            <div class="col-md-4"><div class="card card-body"><strong>Minimum document length</strong><span id="reportMinimumLength">0</span></div></div>
+            <div class="col-md-4"><div class="card card-body"><strong>Maximum document length</strong><span id="reportMaximumLength">0</span></div></div>
+        </div>
+
+        <h2 class="h5">Documents</h2>
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-hover align-middle">
+                <thead><tr><th>Document</th><th>Counted length</th></tr></thead>
+                <tbody id="reportDocumentsBody"><tr><td colspan="2" class="text-body-secondary">Loading report…</td></tr></tbody>
+            </table>
+        </div>
+
+        <h2 class="h5">Character frequencies</h2>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+                <thead><tr><th>Character</th><th>Count</th></tr></thead>
+                <tbody id="reportCharacterCountsBody"><tr><td colspan="2" class="text-body-secondary">Loading report…</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+(() => {
+    const form = document.getElementById('documentReportForm');
+    const representation = document.getElementById('reportRepresentation');
+    const documentSelect = document.getElementById('reportDocument');
+    const minLength = document.getElementById('reportMinLength');
+    const maxLength = document.getElementById('reportMaxLength');
+    const errorPanel = document.getElementById('reportError');
+    const documentsBody = document.getElementById('reportDocumentsBody');
+    const countsBody = document.getElementById('reportCharacterCountsBody');
+    let documentOptionsLoaded = false;
+
+    async function fetchReport(url) {
+        const response = await fetch(url);
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+        return payload;
+    }
+
+    function addCell(row, value) {
+        const cell = document.createElement('td');
+        cell.textContent = String(value);
+        row.appendChild(cell);
+    }
+
+    function populateDocumentOptions(documents) {
+        if (documentOptionsLoaded) return;
+        for (const reportDocument of documents) {
+            const option = document.createElement('option');
+            option.value = String(reportDocument.id);
+            option.textContent = reportDocument.relativePath;
+            documentSelect.appendChild(option);
+        }
+        documentOptionsLoaded = true;
+    }
+
+    function renderReport(report) {
+        document.getElementById('reportDocumentCount').textContent = report.documentCount;
+        document.getElementById('reportTotalLength').textContent = report.totalLength;
+        document.getElementById('reportAverageLength').textContent = Number(report.averageLength).toFixed(2);
+        document.getElementById('reportMinimumLength').textContent = report.documentCount ? report.minLength : '—';
+        document.getElementById('reportMaximumLength').textContent = report.documentCount ? report.maxLength : '—';
+
+        documentsBody.replaceChildren();
+        if (report.documents.length === 0) {
+            const row = documentsBody.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 2;
+            cell.className = 'text-body-secondary';
+            cell.textContent = 'No documents match these filters.';
+        } else {
+            for (const reportDocument of report.documents) {
+                const row = documentsBody.insertRow();
+                addCell(row, reportDocument.relativePath);
+                addCell(row, reportDocument.length);
+            }
+        }
+
+        countsBody.replaceChildren();
+        const counts = Object.entries(report.characterCounts).sort(([left], [right]) => left.localeCompare(right));
+        if (counts.length === 0) {
+            const row = countsBody.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 2;
+            cell.className = 'text-body-secondary';
+            cell.textContent = 'No character counts for these filters.';
+        } else {
+            for (const [character, count] of counts) {
+                const row = countsBody.insertRow();
+                addCell(row, character);
+                addCell(row, count);
+            }
+        }
+    }
+
+    async function runReport() {
+        const params = new URLSearchParams({representation: representation.value});
+        if (documentSelect.value) params.set('documentId', documentSelect.value);
+        if (minLength.value !== '') params.set('minLength', minLength.value);
+        if (maxLength.value !== '') params.set('maxLength', maxLength.value);
+        errorPanel.classList.add('d-none');
+        try {
+            const report = await fetchReport(`/api/documents/report?${params.toString()}`);
+            populateDocumentOptions(report.documents);
+            renderReport(report);
+        } catch (error) {
+            errorPanel.textContent = error.message;
+            errorPanel.classList.remove('d-none');
+        }
+    }
+
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        runReport();
+    });
+    runReport();
+})();
+</script>
